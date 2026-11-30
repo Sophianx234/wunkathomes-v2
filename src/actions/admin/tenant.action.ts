@@ -191,35 +191,57 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
     await lease.save();
     await Listing.findByIdAndUpdate(lease.listingId._id, { status: "Rented" });
 
-    // 5. Tuya Smart Lock Provisioning
+    // 5. Tuya Smart Lock Provisioning (match specific listing first, fall back to property-level lock only if unassigned to a specific listing)
     let pinStr = "";
-    const lock = await SmartLock.findOne({
-      $or: [{ propertyId: lease.listingId.propertyId }, { listingId: lease.listingId._id }],
-    });
+    let pinSyncFailed = false;
+    const expectsSmartLock = Boolean(lease.listingId?.smartLock?.hasSmartLock);
+    const lock =
+      (await SmartLock.findOne({ listingId: lease.listingId._id })) ||
+      (lease.listingId.propertyId
+        ? await SmartLock.findOne({ propertyId: lease.listingId.propertyId, listingId: null })
+        : null);
 
     if (lock && lock.tuyaDeviceId) {
       const { resetTenantPinAction } = await import("./smartlock.action");
       const res = await resetTenantPinAction(lock.tuyaDeviceId, rawLeaseId);
       if (res.success && res.pin) {
         pinStr = res.pin;
+      } else {
+        pinSyncFailed = true;
       }
+    } else if (expectsSmartLock) {
+      pinSyncFailed = true;
     }
 
-    // 5. Send Email
+    // 6. Send Email
     if (user.email) {
       const LeaseActivationEmail = (await import("@/components/email/lease-activation-mail")).default;
       await sendEmail({
         to: user.email,
-        subject: `Lease Active & Access Granted: ${lease.listingId.title}`,
-        react: React.createElement(LeaseActivationEmail, { 
-          pin: pinStr || "N/A (No Smart Lock Assigned)", 
-          propertyTitle: lease.listingId.title 
+        subject: `Your Room Is Ready: ${lease.listingId.title}`,
+        react: React.createElement(LeaseActivationEmail, {
+          pin: pinStr || (expectsSmartLock ? "Pending Setup — Support will send your PIN shortly" : "N/A (No Smart Lock Assigned)"),
+          propertyTitle: lease.listingId.title,
+          userName: user.name,
         })
       }).catch(err => console.error("Failed to send activation email", err));
     }
 
     revalidatePath("/admin/manage/tenants");
-    return { success: true, message: "Tenant successfully verified, lease activated, and access credentials dispatched." };
+    revalidatePath("/admin/overview");
+    revalidatePath("/admin/manage/transactions");
+    revalidatePath("/user/dashboard");
+    revalidatePath("/explore");
+
+    if (pinSyncFailed) {
+      return {
+        success: true,
+        pinSyncFailed: true,
+        message: "Tenant verified and stay activated, but the door PIN failed to sync (lock may be offline or unassigned). Please retry PIN setup from Manage Tenants or Smart Locks.",
+      };
+    }
+
+    return { success: true, message: "Tenant verified, stay activated, and door PIN sent." };
 
   } catch (error: any) {
     console.error(`[SECURITY LOG] Onboarding Failed (Actor: ${session?.userId || 'Unknown'}):`, error.message);
@@ -289,6 +311,7 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
     const userId = formData.get("userId") as string;
     const reason = formData.get("reason") as string;
     const suspendUser = formData.get("suspendUser") === "true";
+    const refundRequired = formData.get("refundRequired") === "true";
 
     if (!leaseId || !userId || !reason) {
       return { success: false, error: "Missing required fields." };
@@ -307,16 +330,25 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
     const user = await User.findById(userId);
     if (!user) return { success: false, error: "User not found." };
 
-    // Cancel Lease
+    // Cancel Lease and record reason
     lease.status = "Cancelled";
+    lease.rejectionReason = reason;
     await lease.save();
 
-    // Mark pending transaction as Failed
+    // Handle transactions: queue refund if payment was already received, otherwise mark Pending as Failed
     const Transaction = (await import("@/models/transaction")).default;
-    await Transaction.updateMany(
-      { leaseId: leaseId, status: "Pending" },
-      { status: "Failed" }
-    );
+    const hasSuccessfulPayment = await Transaction.exists({ leaseId, status: "Success" });
+    if (hasSuccessfulPayment || refundRequired) {
+      await Transaction.updateMany(
+        { leaseId, status: { $in: ["Pending", "Success"] } },
+        { status: "Refund_Pending" }
+      );
+    } else {
+      await Transaction.updateMany(
+        { leaseId, status: "Pending" },
+        { status: "Failed" }
+      );
+    }
 
     // Free up listing
     if (lease.listingId) {
@@ -338,11 +370,19 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
       const { sendEmail } = await import("@/lib/resend");
       const TeamUpdateEmail = (await import("@/components/email/team-update-mail")).default;
       
-      let message = "Your tenancy application has been cancelled.";
+      let message = "Your booking application has been cancelled and the room has been released.";
       if (reason === "Fraudulent Documents" || reason === "Suspicious Activity") {
-         message = "Your tenancy application has been rejected due to irregularities with your verification documents.";
+        message = "Your booking application could not be approved due to verification issues with your documents.";
       } else if (reason === "Tenant Withdrew") {
-         message = "Your tenancy application has been cancelled as per your withdrawal request.";
+        message = "Your booking application has been cancelled as requested.";
+      } else if (reason) {
+        message = `Your booking application was not approved (${reason}), and the room reservation has been released.`;
+      }
+
+      if (hasSuccessfulPayment || refundRequired) {
+        message += " Any verified payment on this booking has been queued for refund — our accounts team will contact you shortly.";
+      } else {
+        message += " If you already sent a transfer, please reply with your receipt and booking reference so our team can assist.";
       }
       
       const React = await import("react");
@@ -359,11 +399,97 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
 
     const { revalidatePath } = await import("next/cache");
     revalidatePath("/admin/manage/tenants");
-    return { success: true, message: "Onboarding successfully rejected and cancelled." };
+    revalidatePath("/admin/overview");
+    revalidatePath("/admin/manage/transactions");
+    revalidatePath("/user/dashboard");
+    revalidatePath("/explore");
+    return {
+      success: true,
+      message: hasSuccessfulPayment || refundRequired
+        ? "Onboarding rejected, listing released, and payment marked as Refund Pending."
+        : "Onboarding rejected, listing released, and applicant notified.",
+    };
 
   } catch (error: any) {
     console.error("[REJECT_ONBOARDING]", error);
     return { success: false, error: error.message || "An unexpected error occurred." };
+  }
+}
+
+/**
+ * Confirms a manual bank/MoMo Lease_Renewal transaction, extends the lease endDate,
+ * resets reminder milestones, and emails confirmation to the tenant.
+ */
+export async function confirmManualRenewalAction(transactionId: string, monthsToExtend = 12) {
+  try {
+    const session = await getSession();
+    if (!session?.userId || !['Admin', 'Manager'].includes(session.role)) {
+      return { success: false, error: "Unauthorized access attempt." };
+    }
+
+    await connectToDatabase();
+    const Transaction = (await import("@/models/transaction")).default;
+    const Lease = (await import("@/models/lease")).default;
+    const { calculateMilestones } = await import("@/lib/lease-utils");
+    const { sendEmail } = await import("@/lib/resend");
+    const RenewalConfirmationEmail = (await import("@/components/email/renewal-confirmation-mail")).default;
+    const React = await import("react");
+
+    const tx = await Transaction.findById(transactionId);
+    if (!tx) return { success: false, error: "Transaction not found." };
+    if (tx.status === "Success") return { success: false, error: "Transaction is already confirmed." };
+    if (tx.paymentPurpose !== "Lease_Renewal" || !tx.leaseId) {
+      return { success: false, error: "Transaction is not a lease renewal." };
+    }
+
+    const lease = await Lease.findById(tx.leaseId).populate("listingId");
+    if (!lease) return { success: false, error: "Associated lease not found." };
+
+    const baseDate = lease.endDate && new Date(lease.endDate) > new Date()
+      ? new Date(lease.endDate)
+      : new Date();
+    const newEndDate = new Date(baseDate);
+    newEndDate.setMonth(newEndDate.getMonth() + monthsToExtend);
+
+    const newReminders = calculateMilestones(lease.startDate || new Date(), newEndDate);
+
+    tx.status = "Success";
+    tx.paidAt = new Date();
+    if (tx.channel === "pending") tx.channel = "bank";
+    await tx.save();
+
+    lease.status = "Active";
+    lease.endDate = newEndDate;
+    lease.totalRentAmount = (lease.totalRentAmount || 0) + (tx.amount || 0);
+    lease.reminders = newReminders as any;
+    await lease.save();
+
+    const user = await User.findById(lease.userId).select("email name").lean();
+    if (user?.email) {
+      await sendEmail({
+        to: user.email,
+        subject: `Lease Renewal Confirmed: ${(lease.listingId as any)?.title || "Property"}`,
+        react: React.createElement(RenewalConfirmationEmail, {
+          propertyTitle: (lease.listingId as any)?.title || "Property",
+          newEndDate: newEndDate.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }),
+          userName: user.name,
+        }),
+      }).catch((err) => console.error("Failed to send renewal confirmation email:", err));
+    }
+
+    revalidatePath("/admin/manage/transactions");
+    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
+    revalidatePath("/user/dashboard");
+
+    return { success: true, message: "Lease renewal confirmed and extended." };
+  } catch (error: any) {
+    console.error("[CONFIRM_MANUAL_RENEWAL]", error);
+    return { success: false, error: error.message || "Failed to confirm lease renewal." };
   }
 }
 

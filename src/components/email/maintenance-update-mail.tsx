@@ -15,6 +15,8 @@ export default function MaintenanceUpdateEmail({
   ticketTitle = "Plumbing Issue / Leaking Pipe",
   newStatus = "In_Progress",
 }: MaintenanceUpdateProps) {
+  const firstName = userName.trim().split(/\s+/)[0] || "there";
+
   return (
     <EmailLayout>
       <Heading className="text-[20px] font-semibold text-[#111827] m-0 mb-6 tracking-tight">
@@ -22,7 +24,7 @@ export default function MaintenanceUpdateEmail({
       </Heading>
 
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">
-        Dear {userName},
+        Hi {firstName},
       </Text>
 
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">

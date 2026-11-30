@@ -356,7 +356,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   Bank Transfer Verification In Progress
                 </h4>
                 <p className="text-xs md:text-sm text-zinc-600 font-normal leading-relaxed mt-0.5">
-                  Your reservation is held. Our accounts team is verifying your payment{lease.reference ? ` (Ref: ${lease.reference})` : ""}. Your smart lock PIN and digital access controls will activate automatically once verified.
+                  Your reservation is held. Our accounts team is verifying your payment{lease.reference ? ` (Ref: ${lease.reference})` : ""}. Your door PIN and room access will be activated automatically once verified.
                 </p>
               </div>
             </div>
@@ -391,7 +391,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   Payment Successful — Property Reserved
                 </h4>
                 <p className="text-xs md:text-sm text-zinc-600 font-normal leading-relaxed mt-0.5">
-                  Please visit our main office at <strong className="font-semibold text-zinc-900">Wunkat Homes HQ, Accra</strong> with your physical Ghana Card to complete onboarding and receive your access credentials.
+                  Please visit our main office at <strong className="font-semibold text-zinc-900">Wunkat Homes HQ, Accra</strong> with your physical Ghana Card to complete onboarding and receive your door PIN and room access.
                 </p>
               </div>
             </div>
@@ -410,7 +410,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   Payment Successful
                 </h4>
                 <p className="text-xs md:text-sm text-zinc-600 font-normal leading-relaxed mt-0.5">
-                  Our team is finalizing your property. Please visit our main office at <strong className="font-semibold text-zinc-900">Wunkat Homes HQ, Hatso Accra</strong> with your physical Ghana Card to complete onboarding and receive access credentials.
+                  Our team is finalizing your room. Please visit our main office at <strong className="font-semibold text-zinc-900">Wunkat Homes HQ, Hatso Accra</strong> with your physical Ghana Card to complete onboarding and receive your door PIN and room access.
                 </p>
               </div>
             </div>
@@ -426,10 +426,10 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
               </div>
               <div className="min-w-0">
                 <h4 className="text-sm font-semibold text-zinc-900 tracking-tight">
-                  Digital Signature Required
+                  Signature Required
                 </h4>
                 <p className="text-xs md:text-sm text-zinc-500 font-normal leading-relaxed mt-0.5">
-                  Please review and sign your digital Tenancy Agreement to finalize your tenancy.
+                  Please review and sign your Tenancy Agreement to finalize your stay.
                 </p>
               </div>
             </div>
@@ -473,9 +473,9 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   {lease.intentToVacate
                     ? `Your notice to vacate is confirmed for ${endDate.toLocaleDateString()}. Please prepare for the final property inspection.`
                     : isExpired
-                      ? "Your lease has officially expired. Please renew your subscription immediately to prevent the automatic revocation of your smart lock access."
+                      ? "Your stay has expired. You will lose access to your room soon — please renew immediately so your door access is not revoked."
                       : isExpiringSoon
-                        ? `Your current lease concludes in ${daysLeft} days. Please secure your renewal or officially submit a notice to vacate.`
+                        ? `Your stay ends in ${daysLeft} days — you will lose access to your room soon. Please renew now to keep your door PIN active, or submit a notice to vacate.`
                         : `Your lease is active with ${daysLeft} days remaining. You can submit an early notice to vacate if you plan to move.`}
                 </p>
               </div>
@@ -757,7 +757,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                 </div>
 
                 <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block mb-1">
-                  Smart Lock Access
+                  Door PIN &amp; Room Access
                 </span>
 
                 <div className="flex items-center justify-between gap-3 mb-5 pb-4 border-b border-zinc-800/80 w-full box-border min-w-0">
@@ -836,7 +836,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   ) : isPendingVerification ? (
                     <span className="truncate">Awaiting Payment Verification</span>
                   ) : isPendingAdmin ? (
-                    <span className="truncate">Provisioning...</span>
+                    <span className="truncate">Setting up your room...</span>
                   ) : today < startDate ? (
                     <>
                       <HugeiconsIcon icon={LockKeyIcon} size={16} />

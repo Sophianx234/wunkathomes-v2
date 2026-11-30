@@ -51,7 +51,7 @@ export default async function UserTransactionsPage() {
       
       // Grouping User Data
       user: {
-        name: tx.userId?.name || session.name || "Verified Tenant",
+        name: tx.userId?.name || (session as any).name || "Verified Tenant",
         email: tx.userId?.email || session.email || "N/A",
         profilePicture: tx.userId?.profilePicture || undefined,
       },

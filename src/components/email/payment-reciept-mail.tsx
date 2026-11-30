@@ -3,15 +3,21 @@ import { Heading, Text, Section } from "react-email";
 import { EmailLayout } from "./email-layout";
 
 export default function PaymentReceiptEmail({ 
-  propertyTitle, amount, reference 
+  propertyTitle, amount, reference, userName
 }: { 
   propertyTitle: string, 
   amount: number, 
-  reference: string 
+  reference: string,
+  userName?: string
 }) {
+  const firstName = userName?.trim().split(/\s+/)[0] || "there";
+
   return (
     <EmailLayout>
       <Heading className="text-[20px] font-semibold text-[#111827] mb-6">Payment Confirmed</Heading>
+      <Text className="text-[14px] text-[#4B5563] mb-4">
+        Hi {firstName},
+      </Text>
       <Text className="text-[14px] text-[#4B5563] mb-6">
         We have successfully received your payment for <strong>{propertyTitle}</strong>.
       </Text>

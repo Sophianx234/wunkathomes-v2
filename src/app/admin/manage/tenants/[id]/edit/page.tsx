@@ -19,7 +19,7 @@ async function DataLoader({ id }: { id: string }) {
   }
 
   return (
-    <TenantEditClient tenant={tenant} />
+    <TenantEditClient tenant={tenant as any} />
   );
 }
 

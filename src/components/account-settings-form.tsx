@@ -90,8 +90,8 @@ export default function AccountSettingsForm({
 
   // --- React 19 useActionState ---
   const [passwordState, passwordAction] = useActionState(
-    changePasswordAction,
-    initialPasswordState,
+    changePasswordAction as any,
+    initialPasswordState as any,
   );
 
   // --- Password Form State ---

@@ -53,7 +53,7 @@ const transactionSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['Pending', 'Success', 'Failed', 'Refunded', 'Abandoned'],
+    enum: ['Pending', 'Success', 'Failed', 'Refund_Pending', 'Refunded', 'Abandoned'],
     default: 'Pending', 
   },
   paidAt: {

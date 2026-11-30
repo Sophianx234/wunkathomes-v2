@@ -13,7 +13,7 @@ export default function MoveOutConfirmationEmail({
   propertyTitle,
   moveOutDate,
 }: MoveOutConfirmationEmailProps) {
-  const firstName = userName.split(" ")[0];
+  const firstName = userName.trim().split(/\s+/)[0] || "there";
 
   return (
     <EmailLayout>
@@ -22,7 +22,7 @@ export default function MoveOutConfirmationEmail({
       </Heading>
 
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">
-        Dear {firstName},
+        Hi {firstName},
       </Text>
 
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">
@@ -48,7 +48,7 @@ export default function MoveOutConfirmationEmail({
       <Section className="mb-8">
         <Text className="text-[14px] leading-[24px] text-[#4B5563] m-0 mb-3 flex items-start">
           <span className="text-[#9CA3AF] mr-3 mt-0.5">•</span> 
-          <span><strong>Smart Lock Access:</strong> Your digital access PIN will automatically expire at 11:59 PM on your official move-out date.</span>
+          <span><strong>Room Door PIN:</strong> Your door PIN will stop working automatically at 11:59 PM on your move-out date.</span>
         </Text>
         <Text className="text-[14px] leading-[24px] text-[#4B5563] m-0 mb-3 flex items-start">
           <span className="text-[#9CA3AF] mr-3 mt-0.5">•</span> 

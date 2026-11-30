@@ -17,7 +17,7 @@ export default function SubscriptionReminderEmail({
   endDate,
   hasSmartLock = false,
 }: DynamicReminderEmailProps) {
-  const firstName = userName.split(" ")[0];
+  const firstName = userName.trim().split(/\s+/)[0] || "there";
   const isExpired = daysRemaining === 0;
   const isApproaching = daysRemaining > 0 && daysRemaining <= 30; // 30 days or less
 
@@ -33,20 +33,20 @@ export default function SubscriptionReminderEmail({
       </Heading>
 
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">
-        Dear {firstName},
+        Hi {firstName},
       </Text>
 
       {/* DYNAMIC INTRODUCTORY TEXT */}
       <Text className="text-[14px] leading-[22px] text-[#4B5563] mb-6">
         {isExpired ? (
           hasSmartLock
-            ? "This is an official notice that your lease agreement has officially expired. To avoid losing digital access to your door and having your PIN revoked, immediate action is required."
-            : "This is an official notice that your lease agreement has officially expired. To maintain your lease standing and avoid late fees or facility management intervention, immediate action is required."
+            ? "Your stay has expired, and you will lose access to your room soon. Please renew right away so your door PIN isn't deactivated."
+            : "Your stay has expired. Please renew right away to keep your room active and avoid late fees."
         ) : isApproaching ? (
-          `Your lease agreement is approaching its conclusion in just ${daysRemaining} days. We are reaching out to ensure you have ample time to review your renewal options. Please renew in time to ${
+          `Your stay is ending in ${daysRemaining} days. Please renew in time to ${
             hasSmartLock
-              ? "ensure your digital door PIN remains active."
-              : "avoid late fees or physical lockout."
+              ? "keep your room door PIN active without interruption."
+              : "avoid late fees or losing access to your room."
           }`
         ) : (
           "We hope you are enjoying your stay. This is a routine check-in to provide you with your current lease standing."

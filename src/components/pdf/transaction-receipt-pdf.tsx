@@ -199,8 +199,8 @@ export default function TransactionReceiptPDF({ transaction, dateStr, formattedA
         <View style={styles.amountSection}>
           <Text style={styles.amountLabel}>Total Amount Paid</Text>
           <Text style={styles.amount}>{formattedAmount}</Text>
-          <View style={[styles.statusBadge, !isSuccess && { backgroundColor: '#FEF2F2' }]}>
-            <Text style={[styles.statusText, !isSuccess && { color: '#B91C1C' }]}>{transaction.status}</Text>
+          <View style={!isSuccess ? [styles.statusBadge, { backgroundColor: '#FEF2F2' }] : styles.statusBadge}>
+            <Text style={!isSuccess ? [styles.statusText, { color: '#B91C1C' }] : styles.statusText}>{transaction.status}</Text>
           </View>
         </View>
 

@@ -221,7 +221,7 @@ export async function createPropertyAction(prevState: ActionState, formData: For
     
     // Intercept Zod Validation Errors safely
     if (error instanceof z.ZodError) {
-      const validationErrors = error.issues.map(issue => `${issue.path[0]}: ${issue.message}`).join(', ');
+      const validationErrors = error.issues.map(issue => `${String(issue.path[0] ?? 'field')}: ${issue.message}`).join(', ');
       console.warn(`[VALIDATION FAILED]`, validationErrors);
       return { success: false, message: `Validation failed: ${validationErrors}`, error: validationErrors };
     }
@@ -356,7 +356,7 @@ export async function editPropertyAction(prevState: ActionState, formData: FormD
     if (error.message === "UNAUTHORIZED") return { success: false, message: "Unauthorized", error: "Unauthorized" };
     
     if (error instanceof z.ZodError) {
-      const validationErrors = error.issues.map(issue => `${issue.path[0]}: ${issue.message}`).join(', ');
+      const validationErrors = error.issues.map(issue => `${String(issue.path[0] ?? 'field')}: ${issue.message}`).join(', ');
       console.warn(`[VALIDATION FAILED]`, validationErrors);
       return { success: false, message: `Validation failed: ${validationErrors}`, error: validationErrors };
     }

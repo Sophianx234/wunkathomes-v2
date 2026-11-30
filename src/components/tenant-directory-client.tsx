@@ -383,7 +383,7 @@ export default function TenantDirectoryClient({
     },
     verifyAndOnboard: {
       title: "Verify Payment, Identity & Grant Access",
-      description: "Confirm the received bank/MoMo payment and that you have physically verified the tenant's Ghana Card in person. This will activate the lease, record the transaction, and provision Tuya smart lock credentials.",
+      description: "Confirm the received bank/MoMo payment and that you have physically verified the tenant's Ghana Card in person. This will activate the lease, record the transaction, and create their room door PIN.",
       confirmText: "Verify & Grant Access",
       confirmClass: "bg-zinc-900 text-white hover:bg-zinc-800 duration-160 ease-out active:scale-[0.98]",
     },
@@ -395,19 +395,19 @@ export default function TenantDirectoryClient({
     },
     pin: {
       title: "Activate Lease & Generate PIN",
-      description: "This will provision the Tuya smart lock, change the lease status to Active, and instantly SMS the access PIN to the tenant.",
+      description: "This will set up the room door PIN, mark the lease as Active, and send the door PIN to the tenant.",
       confirmText: "Activate & Grant Access",
       confirmClass: "bg-black text-white hover:bg-zinc-800",
     },
     suspend: {
       title: "Suspend Account?",
-      description: "This will immediately restrict the tenant's access to their digital portal. Their smart lock PIN will remain active unless manually revoked.",
+      description: "This will immediately restrict the tenant's access to their account portal. Their room door PIN will remain active unless manually revoked.",
       confirmText: "Suspend Account",
       confirmClass: "bg-rose-600 text-white hover:bg-rose-700",
     },
     restore: {
       title: "Restore Account?",
-      description: "This will restore the tenant's access to their digital portal, allowing them to view documents and log maintenance requests.",
+      description: "This will restore the tenant's access to their account portal, allowing them to view documents and log maintenance requests.",
       confirmText: "Restore Account",
       confirmClass: "bg-zinc-900 text-white hover:bg-zinc-800",
     },

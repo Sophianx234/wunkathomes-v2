@@ -30,7 +30,7 @@ export function SmartLockToggle({
         <div className="flex items-center justify-between p-4 rounded-lg border border-zinc-200/60 bg-slate-50/50">
           <div className="space-y-0.5">
             <Label className="text-[14px] font-medium text-zinc-900">Smart Lock Enabled</Label>
-            <p className="text-[13px] text-zinc-500">Property requires digital access codes for viewing.</p>
+            <p className="text-[13px] text-zinc-500">Property uses a door PIN code for room entry.</p>
           </div>
           {/* Hidden input to pass boolean to Server Action */}
           <input type="hidden" name="hasSmartLock" value={hasSmartLock ? "on" : "off"} />

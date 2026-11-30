@@ -32,6 +32,11 @@ export function TenancyDocumentPDFViewer({
       startDate: selectedActivation?.lease?.startDate || new Date().toISOString(),
       endDate: selectedActivation?.lease?.endDate || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       totalRentAmount: selectedActivation?.lease?.totalRentAmount || 0,
+      hasSmartLock: Boolean(
+        selectedActivation?.lease?.hasSmartLock ??
+        selectedActivation?.listing?.smartLock?.hasSmartLock ??
+        selectedActivation?.smartLock?.hasSmartLock
+      ),
       signatureAudit: {
         typedName:
           selectedActivation?.lease?.signatureAudit?.typedName ||

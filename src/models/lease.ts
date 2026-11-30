@@ -33,6 +33,10 @@ const leaseSchema = new mongoose.Schema({
     ],
     default: 'Awaiting_Payment',
   },
+  rejectionReason: {
+    type: String,
+    default: null,
+  },
   documentUrl: {
     type: String, // Link to the signed PDF agreement
   },

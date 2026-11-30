@@ -58,7 +58,7 @@ const metrics = [
     suffix: "s", // seconds
     title: "Move-in Ready",
     description:
-      "From payment to digital key access in under a minute. Your new space is ready whenever you are.",
+      "From payment to room door PIN in under a minute. Your new space is ready whenever you are.",
   },
 ];
 

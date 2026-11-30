@@ -19,6 +19,8 @@ export const TwoFactorEmail = ({
   userName = "Admin",
   otpCode = "123456",
 }: TwoFactorEmailProps) => {
+  const firstName = userName.trim().split(/\s+/)[0] || "there";
+
   return (
     <Html>
       <Head />
@@ -26,7 +28,7 @@ export const TwoFactorEmail = ({
       <Body style={main}>
         <Container style={container}>
           <Heading style={h1}>Login Verification</Heading>
-          <Text style={text}>Hi {userName},</Text>
+          <Text style={text}>Hi {firstName},</Text>
           <Text style={text}>
             We detected a login attempt to the WunkatHomes Admin Portal. Please use the following 6-digit verification code to complete your login.
           </Text>

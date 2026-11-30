@@ -143,7 +143,7 @@ export default function HowItWorks() {
                       >
                         <div className="w-16 h-16 md:w-32 md:h-32 rounded-lg md:rounded-lg bg-black flex items-center justify-center border border-[#1a1a1a]/5 shrink-0">
                           <span className="scale-50 md:scale-100 flex items-center">
-                            <HugeiconsIcon icon={Icon} size={48} className="text-white" variant="stroke" />
+                            <HugeiconsIcon icon={Icon} size={48} className="text-white" />
                           </span>
                         </div>
                       </motion.div>
@@ -162,7 +162,7 @@ export default function HowItWorks() {
                       >
                         <div className="w-12 h-12 md:w-32 md:h-32 rounded-lg md:rounded-lg bg-black flex items-center justify-center border border-[#1a1a1a]/5 shrink-0">
                           <span className="scale-50 md:scale-100 flex items-center">
-                            <HugeiconsIcon icon={Icon} size={48} className="text-white" variant="stroke" />
+                            <HugeiconsIcon icon={Icon} size={48} className="text-white" />
                           </span>
                         </div>
                       </motion.div>
@@ -195,7 +195,7 @@ export default function HowItWorks() {
                        <div className="w-12 h-12 rounded-lg bg-black flex items-center justify-center border border-[#1a1a1a]/5 shrink-0">
                           <span className="scale-50 flex items-center">
                             {/* Fixed icon color for mobile visibility */}
-                            <HugeiconsIcon icon={Icon} size={48} className="text-white" variant="stroke" />
+                            <HugeiconsIcon icon={Icon} size={48} className="text-white" />
                           </span>
                         </div>
                     </motion.div>

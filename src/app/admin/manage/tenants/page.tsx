@@ -21,7 +21,7 @@ async function DataLoader({ tab }: { tab: "all" | "pending" | "active" }) {
     <TenantDirectoryClient 
       data={validTenants as TenantRecord[]} 
       availableProperties={uniqueProperties}
-      initialTab={tab}
+      initialTab={tab as any}
     />
   );
 }

@@ -42,7 +42,7 @@ async function validateTenantAccess(leaseId: string) {
     leaseStartDate.setHours(0, 0, 0, 0);
     
     if (today < leaseStartDate) {
-      throw new Error("Your lease has not started yet. Digital key access is disabled until move-in day.");
+      throw new Error("Your stay has not started yet. Room door access is disabled until move-in day.");
     }
   }
 
@@ -51,9 +51,11 @@ async function validateTenantAccess(leaseId: string) {
     throw new Error("Property listing not found.");
   }
 
-  const lock = await SmartLock.findOne({
-    $or: [{ propertyId: listing.propertyId }, { listingId: listing._id }],
-  });
+  const lock =
+    (await SmartLock.findOne({ listingId: listing._id })) ||
+    (listing.propertyId
+      ? await SmartLock.findOne({ propertyId: listing.propertyId, listingId: null })
+      : null);
 
   if (!lock || !lock.tuyaDeviceId) {
     throw new Error("No active smart lock found for this property.");
@@ -67,7 +69,7 @@ async function validateTenantAccess(leaseId: string) {
  */
 export async function tenantRemoteUnlockAction(leaseId: string) {
   try {
-    const { session, lock } = await validateTenantAccess(leaseId);
+    const { session, lease, lock } = await validateTenantAccess(leaseId);
     
     const { remoteUnlock } = await import('@/lib/tuya');
     await remoteUnlock(lock.tuyaDeviceId);
@@ -98,7 +100,7 @@ export async function tenantCreateGuestPinAction(leaseId: string, customName: st
       return { success: false, error: 'Guest passes cannot exceed 48 hours for security reasons.' };
     }
 
-    const { session, lock } = await validateTenantAccess(leaseId);
+    const { session, lease, lock } = await validateTenantAccess(leaseId);
     
     // Clean up expired PINs from the array before checking limit
     lock.activeTempPins = (lock.activeTempPins || []).filter(
@@ -178,7 +180,7 @@ export async function tenantCreateGuestPinAction(leaseId: string, customName: st
  */
 export async function tenantRevokeGuestPinAction(leaseId: string, pinId: string) {
   try {
-    const { session, lock } = await validateTenantAccess(leaseId);
+    const { session, lease, lock } = await validateTenantAccess(leaseId);
     const { deleteTemporaryPin } = await import('@/lib/tuya');
 
     const pinIndex = lock.activeTempPins.findIndex((p: any) => p.pinId === pinId);

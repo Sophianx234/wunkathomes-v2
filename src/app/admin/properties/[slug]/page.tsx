@@ -88,11 +88,8 @@ export const mapToIProperty = (
   terms: { leaseTerm: null },
   smartLock: {
     hasSmartLock: doc.smartLock?.hasSmartLock ?? false,
-    accessInstructions: doc.smartLock?.accessInstructions,
   },
   images: doc.images ?? [],
-  createdAt: doc.createdAt,
-  updatedAt: doc.updatedAt,
   property: {
     propertyType: doc.propertyId?.propertyType ?? "Unknown",
     location: formatLocation(doc.propertyId?.location),
@@ -250,8 +247,8 @@ export default async function PropertyDetailsPage({
                   ]
                 : []),
               {
-                icon: listing.smartLock.hasSmartLock ? Key01Icon : Shield01Icon,
-                label: listing.smartLock.hasSmartLock
+                icon: listing.smartLock?.hasSmartLock ? Key01Icon : Shield01Icon,
+                label: listing.smartLock?.hasSmartLock
                   ? "Smart Lock"
                   : "Secure Entry",
               },
@@ -343,7 +340,7 @@ export default async function PropertyDetailsPage({
             </div>
 
             {/* Review Form controls its own toggle view automatically */}
-            <ReviewForm listingId={listing.id} />
+            <ReviewForm listingId={listing.id || ""} />
 
             {reviewCount > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
@@ -391,7 +388,7 @@ export default async function PropertyDetailsPage({
           </div>
         </div>
 
-        <BookingCard listing={listing} isRent={isRent} />
+        <BookingCard listing={listing} isRent={isRent} hasBookedTour={false} />
       </section>
 
       <ThingsToKnow

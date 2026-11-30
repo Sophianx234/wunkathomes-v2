@@ -39,7 +39,7 @@ export async function submitInquiry(formData: {
         name,
         email,
         message,
-        userId: userId || null,
+        ...(userId ? { userId } : {}),
         isGuest,
       });
     } catch (dbError: any) {

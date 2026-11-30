@@ -74,7 +74,8 @@ export async function activateLeaseAndGeneratePin(rawLeaseId: string) {
         subject: `Lease Active: ${propertyTitle}`,
         react: React.createElement(LeaseActivationEmail, { 
           pin: generatedPin, 
-          propertyTitle: propertyTitle 
+          propertyTitle: propertyTitle,
+          userName: updatedLease.userId?.name,
         })
       });
     }
@@ -194,8 +195,9 @@ export async function rejectTenantPaperwork(rawLeaseId: string, rawUserId: strin
 
     await dbSession.endSession();
 
-    if (result === "RECORD_NOT_FOUND") return { success: false, error: "Record not found." };
-    if (result === "LISTING_NOT_FOUND") return { success: false, error: "Corrupted lease data." };
+    if (!result || typeof result === "string") {
+      return { success: false, error: "Record not found." };
+    }
 
     // @ts-ignore
     const propertyTitle = result.lease.listingId.title;

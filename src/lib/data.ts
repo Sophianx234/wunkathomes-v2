@@ -27,7 +27,7 @@ export const propertiesForRent: IProperty[] = [
       "https://images.unsplash.com/photo-1493809842364-78817add7ff6?q=80&w=2070&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Ridge, Accra",
     },
   },
@@ -52,7 +52,7 @@ export const propertiesForRent: IProperty[] = [
       "https://images.unsplash.com/photo-1484154218962-a197022b5858?q=80&w=2074&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Labone, Accra",
     },
   },
@@ -102,7 +102,7 @@ export const propertiesForRent: IProperty[] = [
       "https://images.unsplash.com/photo-1505691938895-1758d7feb511?q=80&w=2070&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Dzorwulu, Accra",
     },
   },
@@ -127,7 +127,7 @@ export const propertiesForRent: IProperty[] = [
       "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?q=80&w=2067&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Airport City, Accra",
     },
   },
@@ -152,7 +152,7 @@ export const propertiesForRent: IProperty[] = [
       "https://images.unsplash.com/photo-1524758631624-e2822e304c36?q=80&w=2070&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "East Legon, Accra",
     },
   },
@@ -207,7 +207,7 @@ export const propertiesForSale: IProperty[] = [
       "https://images.unsplash.com/photo-1502672260266-1c1de2d9d0cb?q=80&w=2073&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Cantonments, Accra",
     },
   },
@@ -307,7 +307,7 @@ export const propertiesForSale: IProperty[] = [
       "https://images.unsplash.com/photo-1502672260266-1c1de2d9d0cb?q=80&w=2073&auto=format&fit=crop",
     ],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Labone, Accra",
     },
   },
@@ -352,7 +352,7 @@ export const inventory: IProperty[] = [
     smartLock: { hasSmartLock: true },
     images: ["https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=2070"],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Cantonments",
     }
   },
@@ -436,7 +436,7 @@ export const inventory: IProperty[] = [
     smartLock: { hasSmartLock: true },
     images: ["https://images.unsplash.com/photo-1600607688969-a5bfcd64bd2b?q=80&w=2070"],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "Labone",
     }
   },
@@ -499,7 +499,7 @@ export const inventory: IProperty[] = [
     smartLock: { hasSmartLock: true },
     images: ["https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=2070"],
     property: {
-      propertyType: "Apartment",
+      propertyType: "Apartment_Building",
       location: "East Legon",
     }
   },

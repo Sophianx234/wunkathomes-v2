@@ -36,7 +36,7 @@ export default async function SmartLocksAdminPage({
       <div className="max-w-7xl w-full mx-auto p-6 md:p-8 space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Smart Locks</h1>
-          <p className="text-sm text-zinc-500 mt-1">Sync hardware from Tuya Cloud, manage device credentials, and monitor fleet security in real time.</p>
+          <p className="text-sm text-zinc-500 mt-1">Sync door locks from Tuya Cloud, manage room PINs, and monitor lock status in real time.</p>
         </div>
 
         <SmartLockManager 

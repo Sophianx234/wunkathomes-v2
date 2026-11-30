@@ -32,28 +32,7 @@ const renewalSchema = z.object({
   leaseId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid Lease ID"),
 });
 
-// ============================================================================
-// HELPER: CALCULATE DYNAMIC MILESTONES
-// ============================================================================
-function calculateMilestones(start: Date, end: Date) {
-  const totalDurationMs = end.getTime() - start.getTime();
-
-  return {
-    milestone1: {
-      triggerDate: new Date(start.getTime() + totalDurationMs * 0.5), // 50% elapsed
-      sent: false,
-    },
-    milestone2: {
-      triggerDate: new Date(start.getTime() + totalDurationMs * 0.75), // 75% elapsed
-      sent: false,
-    },
-    milestone3: {
-      triggerDate: new Date(start.getTime() + totalDurationMs * 0.9), // 90% elapsed
-      sent: false,
-    },
-    expired: { sent: false },
-  };
-}
+import { calculateMilestones } from "@/lib/lease-utils";
 
 // ============================================================================
 // 2. SERVER ACTIONS
@@ -213,7 +192,7 @@ export async function verifyPaystackPayment(
     await dbSession.endSession();
 
     if (result === "SUCCESS") {
-      const user = await User.findById(session.userId).select("email");
+      const user = await User.findById(session.userId).select("email name");
       if (user?.email) {
         sendEmail({
           to: user.email,
@@ -222,6 +201,7 @@ export async function verifyPaystackPayment(
             propertyTitle: listing.title,
             amount: amountPaidInGhs,
             reference,
+            userName: user.name,
           }),
         }).catch((err) =>
           console.error("[NON-FATAL] Failed to send receipt:", err),
@@ -380,7 +360,7 @@ export async function processLeaseRenewal(
     await dbSession.endSession();
 
     if (result === "SUCCESS") {
-      const user = await User.findById(session.userId).select("email");
+      const user = await User.findById(session.userId).select("email name");
       if (user?.email) {
         sendEmail({
           to: user.email,
@@ -392,6 +372,7 @@ export async function processLeaseRenewal(
               month: "long",
               year: "numeric",
             }),
+            userName: user.name,
           }),
         }).catch((err) =>
           console.error("[NON-FATAL] Failed to send renewal email:", err),
@@ -455,11 +436,16 @@ export async function createManualBankPaymentAction(payload: {
 
     await connectToDatabase();
 
+    const applicant = await User.findById(session.userId).select("kycStatus accountStatus").lean();
+    if (applicant?.accountStatus === "Suspended") {
+      return { success: false, message: "Your account is currently suspended. Please contact support." };
+    }
+    if (applicant?.kycStatus === "Rejected") {
+      return { success: false, message: "Your account verification was declined. Please contact support before booking." };
+    }
+
     const listing = await Listing.findById(validated.listingId);
     if (!listing) return { success: false, message: "Property not found." };
-    if (listing.status === "Rented" || listing.status === "Sold") {
-      return { success: false, message: "This property is already rented or unavailable." };
-    }
 
     // Check if the user already has an active pending bank transfer reservation for this listing
     const existingTx = await Transaction.findOne({
@@ -475,6 +461,16 @@ export async function createManualBankPaymentAction(payload: {
         reference: existingTx.reference,
         totalAmount: existingTx.amount,
         message: "Existing reservation found.",
+      };
+    }
+
+    if (listing.status === "Rented" || listing.status === "Sold" || listing.status === "Pending") {
+      return {
+        success: false,
+        message:
+          listing.status === "Pending"
+            ? "This property is currently reserved by another applicant."
+            : "This property is already rented or unavailable.",
       };
     }
 
@@ -512,7 +508,17 @@ export async function createManualBankPaymentAction(payload: {
 
     const dbSession = await mongoose.startSession();
     await dbSession.withTransaction(async () => {
-      // 1. Create Lease with Pending_Verification status
+      // 1. Atomically reserve Listing only if still Available (prevents double-booking race)
+      const reservedListing = await Listing.findOneAndUpdate(
+        { _id: validated.listingId, status: "Available" },
+        { $set: { status: "Pending" } },
+        { session: dbSession, new: true }
+      );
+      if (!reservedListing) {
+        throw new Error("LISTING_UNAVAILABLE");
+      }
+
+      // 2. Create Lease with Pending_Verification status
       const newLease = await Lease.create(
         [
           {
@@ -536,7 +542,7 @@ export async function createManualBankPaymentAction(payload: {
         { session: dbSession }
       );
 
-      // 2. Create Transaction with Pending status & channel "bank"
+      // 3. Create Transaction with Pending status & channel "bank"
       await Transaction.create(
         [
           {
@@ -554,18 +560,12 @@ export async function createManualBankPaymentAction(payload: {
         ],
         { session: dbSession }
       );
-
-      // 3. Mark Listing as Pending (Reserved hold)
-      await Listing.findByIdAndUpdate(
-        validated.listingId,
-        { status: "Pending" },
-        { session: dbSession }
-      );
     });
     await dbSession.endSession();
 
-    revalidatePath("/admin/transactions");
+    revalidatePath("/admin/manage/transactions");
     revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
     revalidatePath("/explore");
     revalidatePath("/user/dashboard");
     revalidatePath(`/properties/${listing.slug}`);
@@ -579,6 +579,9 @@ export async function createManualBankPaymentAction(payload: {
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED") {
       return { success: false, message: "Please log in to complete your reservation." };
+    }
+    if (error.message === "LISTING_UNAVAILABLE") {
+      return { success: false, message: "This property was just reserved by another applicant." };
     }
     console.error(`[MANUAL PAYMENT ERROR] (IP: ${ip}):`, error);
     return {

@@ -9,5 +9,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   
   const data = await getDashboardData(year);
 
-  return <PortfolioDashboardClient data={data} selectedYear={year} />;
+  return <PortfolioDashboardClient data={data as any} selectedYear={year} />;
 }

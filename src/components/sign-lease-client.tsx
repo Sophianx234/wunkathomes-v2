@@ -14,15 +14,21 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { signLeaseAgreement } from "@/actions/user/lease.action";
+import { buildTenancyAgreementData } from "@/lib/tenancy-agreement";
 
 interface SignLeaseClientProps {
   data: {
     leaseId: string;
     tenantName: string;
     totalRent: number;
+    monthlyRent?: number;
+    depositAmount?: number;
+    durationMonths?: number;
     startDate: string;
+    endDate?: string;
     propertyTitle: string;
     propertyLocation: string;
+    hasSmartLock?: boolean;
   };
 }
 
@@ -30,6 +36,19 @@ export default function SignLeaseClient({ data }: SignLeaseClientProps) {
   const router = useRouter();
   const [agreed, setAgreed] = useState(false);
   const [isSigning, setIsSigning] = useState(false);
+
+  const agreement = buildTenancyAgreementData({
+    tenantName: data.tenantName,
+    propertyName: data.propertyTitle,
+    propertyLocation: data.propertyLocation,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    monthlyRent: data.monthlyRent,
+    depositAmount: data.depositAmount,
+    durationMonths: data.durationMonths,
+    totalRentAmount: data.totalRent,
+    hasSmartLock: data.hasSmartLock,
+  });
 
   const handleSign = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,38 +94,37 @@ export default function SignLeaseClient({ data }: SignLeaseClientProps) {
           <div className="max-w-3xl mx-auto bg-white border border-zinc-200/80 p-5 md:p-10 lg:p-16 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] rounded-sm w-full box-border">
             
             <div className="text-center mb-6 md:mb-12 w-full box-border">
+              <p className="text-[9px] md:text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-1">
+                {agreement.landlordName}
+              </p>
               <h1 className="text-[11px] md:text-xl font-bold text-zinc-900 uppercase tracking-widest border-b border-zinc-200/60 pb-2 md:pb-4 inline-block break-words max-w-full">
-                Standard Tenancy Agreement
+                Tenancy Agreement
               </h1>
               <p className="mt-2 md:mt-4 text-[7px] md:text-[11px] uppercase tracking-widest text-zinc-400 font-medium break-words">
                 Legally binding under the laws of the Republic of Ghana
               </p>
             </div>
 
-            <div className="font-serif text-[10px] md:text-[14px] text-zinc-800 leading-relaxed md:leading-[1.8] text-justify space-y-3 md:space-y-6 w-full box-border">
-              <p>
-                This Tenancy Agreement is formally made and entered into on this day by and between <strong className="font-semibold">WunkatHomes Ltd.</strong> (hereinafter referred to as the "Landlord") and <strong className="font-semibold">{data.tenantName}</strong> (hereinafter referred to as the "Tenant").
+            <div className="font-serif text-[10px] md:text-[14px] text-zinc-800 leading-relaxed md:leading-[1.8] text-justify space-y-3 md:space-y-4 w-full box-border">
+              <p className="font-medium text-zinc-900">
+                {agreement.intro}
               </p>
 
-              <p>
-                <strong className="font-semibold">1. The Demised Premises:</strong> The Landlord hereby agrees to let, and the Tenant agrees to take the property known as <strong className="font-semibold">{data.propertyTitle}</strong> situated at <strong className="font-semibold">{data.propertyLocation}</strong>.
-              </p>
-
-              <p>
-                <strong className="font-semibold">2. Term of Tenancy:</strong> The tenancy shall officially commence on <strong className="font-semibold">{data.startDate}</strong> and shall continue strictly under the terms outlined in this digital covenant.
-              </p>
-
-              <p>
-                <strong className="font-semibold">3. Rent and Consideration:</strong> The total rent consideration of <strong className="font-semibold">GHS {data.totalRent.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> has been acknowledged as paid in full via secure payment gateway.
-              </p>
-
-              <p>
-                <strong className="font-semibold">4. Smart Lock & Digital Access:</strong> The Tenant acknowledges that access to the Demised Premises is governed by a proprietary Tuya Smart Lock system. The Tenant covenants not to distribute, duplicate, or expose their unique digital PIN to unauthorized third parties.
-              </p>
-
-              <p>
-                <strong className="font-semibold">5. Covenants of the Tenant:</strong> The Tenant agrees to keep the interior of the premises in good and tenantable repair, to use the premises strictly for residential purposes, and to permit the Landlord or their authorized agents to enter and inspect the premises upon reasonable notice.
-              </p>
+              {agreement.sections.map((section, idx) => (
+                <div key={section.heading || idx} className="space-y-2.5 md:space-y-3 pt-1">
+                  {section.heading && (
+                    <h3 className="text-[10px] md:text-sm font-bold uppercase tracking-wider text-zinc-900 pt-2 border-t border-zinc-100">
+                      {section.heading}
+                    </h3>
+                  )}
+                  {section.clauses.map((clause) => (
+                    <p key={clause.id}>
+                      <strong className="font-semibold mr-1.5">{clause.id}</strong>
+                      {clause.text}
+                    </p>
+                  ))}
+                </div>
+              ))}
             </div>
 
             {/* Visual Signature Placeholder */}
@@ -114,7 +132,7 @@ export default function SignLeaseClient({ data }: SignLeaseClientProps) {
               <div className="w-24 md:w-48 min-w-0">
                 <p className="text-[7px] md:text-[10px] uppercase tracking-widest text-zinc-400 font-bold mb-2 md:mb-4 truncate">Landlord Signature</p>
                 <div className="h-6 md:h-10 border-b border-zinc-300 flex items-end pb-0.5 md:pb-1">
-                  <span className="font-serif italic text-[11px] md:text-lg text-zinc-800 truncate">WunkatHomes Ltd.</span>
+                  <span className="font-serif italic text-[11px] md:text-lg text-zinc-800 truncate">WUNKAT ENTERPRISE</span>
                 </div>
               </div>
               <div className="w-24 md:w-48 min-w-0">

@@ -31,6 +31,69 @@ export default async function DashboardPage() {
     .lean();
 
   if (!dbLeases || dbLeases.length === 0) {
+    const cancelledLease = await Lease.findOne({
+      userId: session.userId,
+      status: "Cancelled",
+    })
+      .populate({ path: "listingId", select: "title slug" })
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    let refundPending = false;
+    if (cancelledLease) {
+      const { default: Transaction } = await import("@/models/transaction");
+      refundPending = Boolean(
+        await Transaction.exists({
+          leaseId: cancelledLease._id,
+          status: "Refund_Pending",
+        })
+      );
+    }
+
+    if (cancelledLease || dbUser.kycStatus === "Rejected") {
+      const propertyTitle = (cancelledLease?.listingId as any)?.title || "your selected property";
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 p-6">
+          <div className="max-w-md w-full bg-white border border-zinc-200/80 rounded-2xl p-6 md:p-8 shadow-xs space-y-4 text-center">
+            <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200/60 text-rose-600 flex items-center justify-center mx-auto font-bold text-lg">
+              !
+            </div>
+            <h1 className="text-lg font-semibold text-zinc-900">
+              {dbUser.kycStatus === "Rejected" ? "Verification Declined" : "Booking Application Cancelled"}
+            </h1>
+            <p className="text-sm text-zinc-600 leading-relaxed">
+              {dbUser.kycStatus === "Rejected"
+                ? "Your onboarding verification was declined by our team. Please contact support for assistance."
+                : `Your booking for ${propertyTitle} was cancelled${
+                    (cancelledLease as any)?.rejectionReason
+                      ? ` (${(cancelledLease as any).rejectionReason})`
+                      : ""
+                  }. The room reservation has been released.`}
+            </p>
+            {refundPending && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900">
+                Your payment has been marked as <strong>Refund Pending</strong>. Our accounts team will process your refund shortly.
+              </div>
+            )}
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <Link
+                href="/explore"
+                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
+              >
+                Explore Properties
+              </Link>
+              <Link
+                href="/user/support"
+                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
+              >
+                Contact Support
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 text-zinc-500 font-bold uppercase tracking-widest text-sm">
         <div className="text-center space-y-4">
@@ -78,13 +141,15 @@ export default async function DashboardPage() {
       ? typeof loc === "string" ? loc : `${loc.area}, ${loc.city || loc.region}`
       : "Accra, Ghana";
 
-    // Fetch Smart Lock for this property/listing
+    // Fetch Smart Lock for this listing first, falling back to property-level lock only if unassigned
     let lockData = null;
     if (listingDoc) {
       const { default: SmartLock } = await import("@/models/smartlock");
-      const lock = await SmartLock.findOne({
-        $or: [{ propertyId: propertyDoc?._id }, { listingId: listingDoc._id }],
-      }).lean();
+      const lock =
+        (await SmartLock.findOne({ listingId: listingDoc._id }).lean()) ||
+        (propertyDoc?._id
+          ? await SmartLock.findOne({ propertyId: propertyDoc._id, listingId: null }).lean()
+          : null);
       
       if (lock) {
         lockData = {

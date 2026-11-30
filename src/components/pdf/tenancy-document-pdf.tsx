@@ -1,41 +1,62 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
+import { buildTenancyAgreementData } from '@/lib/tenancy-agreement';
 
 const styles = StyleSheet.create({
   page: {
     flexDirection: 'column',
     backgroundColor: '#FFFFFF',
-    padding: 60,
+    padding: 48,
     fontFamily: 'Helvetica',
   },
   header: {
     alignItems: 'center',
-    marginBottom: 40,
+    marginBottom: 24,
+  },
+  company: {
+    fontSize: 10,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+    color: '#71717A',
+    marginBottom: 4,
   },
   title: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: 2,
     borderBottomWidth: 1,
     borderBottomColor: '#E4E4E7',
-    paddingBottom: 10,
+    paddingBottom: 8,
     color: '#18181B',
   },
   body: {
-    fontSize: 11,
-    lineHeight: 1.8,
+    fontSize: 10,
+    lineHeight: 1.6,
     color: '#18181B',
   },
+  sectionHeading: {
+    fontSize: 10,
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    color: '#18181B',
+    marginTop: 12,
+    marginBottom: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F4F4F5',
+  },
   paragraph: {
-    marginBottom: 15,
+    marginBottom: 8,
   },
   bold: {
     fontWeight: 700,
   },
   signatures: {
-    marginTop: 60,
-    paddingTop: 30,
+    marginTop: 32,
+    paddingTop: 20,
     borderTopWidth: 1,
     borderTopColor: '#E4E4E7',
     flexDirection: 'row',
@@ -58,7 +79,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   sigName: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 700,
   },
   sigMeta: {
@@ -70,54 +91,55 @@ const styles = StyleSheet.create({
 });
 
 export default function TenancyDocumentPDF({ selectedActivation }: any) {
-  const formatDate = (date: string | Date) => {
-    if (!date) return 'N/A';
-    return new Date(date).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
+  const agreement = buildTenancyAgreementData({
+    tenantName: selectedActivation?.user?.name,
+    propertyName: selectedActivation?.lease?.propertyName,
+    propertyLocation: selectedActivation?.lease?.propertyLocation,
+    unitNumber: selectedActivation?.lease?.unitNumber,
+    startDate: selectedActivation?.lease?.startDate,
+    endDate: selectedActivation?.lease?.endDate,
+    monthlyRent: selectedActivation?.lease?.monthlyRent,
+    durationMonths: selectedActivation?.lease?.durationMonths,
+    depositAmount: selectedActivation?.lease?.depositAmount,
+    totalRentAmount: selectedActivation?.lease?.totalRentAmount,
+    boreholeWaterRate: selectedActivation?.lease?.boreholeWaterRate,
+    compoundCleaningRate: selectedActivation?.lease?.compoundCleaningRate,
+    hasSmartLock: selectedActivation?.lease?.hasSmartLock,
+    gracePeriodDays: selectedActivation?.lease?.gracePeriodDays,
+  });
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         
         <View style={styles.header}>
-          <Text style={styles.title}>Standard Tenancy Agreement</Text>
+          <Text style={styles.company}>{agreement.landlordName}</Text>
+          <Text style={styles.title}>Tenancy Agreement</Text>
         </View>
 
         <View style={styles.body}>
-          <Text style={styles.paragraph}>
-            This Tenancy Agreement is formally established between <Text style={styles.bold}>WunkatHomes Ltd.</Text> (referred to as the "Landlord") and <Text style={styles.bold}>{selectedActivation?.user?.name || "Tenant"}</Text> (referred to as the "Tenant").
-          </Text>
+          <Text style={styles.paragraph}>{agreement.intro}</Text>
 
-          <Text style={styles.paragraph}>
-            <Text style={styles.bold}>1. The Property:</Text> The Landlord agrees to rent, and the Tenant agrees to occupy the property known as <Text style={styles.bold}>{selectedActivation?.lease?.propertyName || "Property"}</Text> located at <Text style={styles.bold}>{selectedActivation?.lease?.propertyLocation || `Unit ${selectedActivation?.lease?.unitNumber || "N/A"}`}</Text>.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            <Text style={styles.bold}>2. Lease Duration:</Text> This agreement begins on <Text style={styles.bold}>{formatDate(selectedActivation?.lease?.startDate)}</Text> and will remain active until <Text style={styles.bold}>{selectedActivation?.lease?.endDate ? formatDate(selectedActivation?.lease?.endDate) : "the end of the agreed term"}</Text>, unless ended earlier under the terms of this agreement.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            <Text style={styles.bold}>3. Rent & Payment:</Text> The total rent payment of <Text style={styles.bold}>GHS {selectedActivation?.lease?.totalRentAmount ? selectedActivation.lease.totalRentAmount.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "0.00"}</Text> has been successfully processed and verified.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            <Text style={styles.bold}>4. Smart Lock & Property Access:</Text> Access to the property is managed securely via a Tuya Smart Lock system. The Tenant agrees to keep their personal access PIN confidential and not share it with unauthorized individuals.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            <Text style={styles.bold}>5. Tenant Responsibilities:</Text> The Tenant agrees to maintain the interior of the property in good condition, use the property only for residential living, and allow the Landlord or maintenance teams to enter for repairs with fair prior notice.
-          </Text>
+          {agreement.sections.map((section, idx) => (
+            <View key={section.heading || idx}>
+              {section.heading && (
+                <Text style={styles.sectionHeading}>{section.heading}</Text>
+              )}
+              {section.clauses.map((clause) => (
+                <Text key={clause.id} style={styles.paragraph}>
+                  <Text style={styles.bold}>{clause.id} </Text>
+                  {clause.text}
+                </Text>
+              ))}
+            </View>
+          ))}
         </View>
 
-        <View style={styles.signatures}>
+        <View style={styles.signatures} wrap={false}>
           <View style={styles.sigCol}>
             <Text style={styles.sigTitle}>Landlord Signature</Text>
             <View style={styles.sigLine}>
-              <Text style={styles.sigName}>WunkatHomes Ltd.</Text>
+              <Text style={styles.sigName}>WUNKAT ENTERPRISE</Text>
             </View>
             <Text style={styles.sigMeta}>Verified System Counter-Signature</Text>
           </View>

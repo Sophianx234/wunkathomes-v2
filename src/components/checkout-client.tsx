@@ -126,6 +126,14 @@ export default function CheckoutClient({
     return "Location available upon booking";
   }
 
+  const computedEndDate = (() => {
+    if (!moveInDate) return undefined;
+    const d = new Date(moveInDate);
+    if (Number.isNaN(d.getTime())) return undefined;
+    d.setMonth(d.getMonth() + (isRent ? rentDuration : 12));
+    return d.toISOString();
+  })();
+
   const draftActivation = {
     user: { name: formData.legalName || "Tenant Name" },
     lease: {
@@ -133,7 +141,12 @@ export default function CheckoutClient({
       propertyName: listing?.title || "Property",
       propertyLocation: formatLocation(listing?.property?.location),
       startDate: moveInDate,
-      totalRentAmount: finalTotal,
+      endDate: computedEndDate,
+      monthlyRent: basePrice,
+      durationMonths: isRent ? rentDuration : 12,
+      depositAmount: securityDeposit,
+      totalRentAmount: isRent ? rentSubtotal : basePrice,
+      hasSmartLock: Boolean(listing?.smartLock?.hasSmartLock),
     }
   };
 
@@ -355,7 +368,7 @@ export default function CheckoutClient({
 
                     <div className="w-full min-w-0 max-w-full box-border">
                       <p className="text-[8px] md:text-[10px] text-zinc-400 mt-1 md:mt-2 font-medium break-words">
-                        Your digital lease will activate at 12:00 AM on the move-in date. Access PIN instructions will appear in your dashboard upon payment verification.
+                        Your lease will start at 12:00 AM on your move-in date. Your door PIN and room access details will appear on your dashboard once your payment is verified.
                       </p>
                     </div>
                   </div>
@@ -615,7 +628,7 @@ export default function CheckoutClient({
                 </Button>
 
                 <p className="text-[10px] text-center text-zinc-400 font-medium leading-relaxed pt-1">
-                  Our team verifies receipts within 1–2 hours. Your digital agreement and access PIN will be activated on your dashboard.
+                  Our team verifies receipts within 1–2 hours. Your lease agreement and door PIN will be activated on your dashboard.
                 </p>
               </div>
 

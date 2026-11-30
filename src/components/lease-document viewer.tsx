@@ -3,7 +3,8 @@
 import React from "react";
 import { ArrowLeft01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Button } from "@/components/ui/button"; 
+import { Button } from "@/components/ui/button";
+import { buildTenancyAgreementData } from "@/lib/tenancy-agreement";
 
 // Define the shape of the data this component requires to render correctly
 export interface TenancyDocumentProps {
@@ -20,7 +21,14 @@ export interface TenancyDocumentProps {
       unitNumber?: string;
       startDate: string | Date;
       endDate?: string | Date;
+      monthlyRent?: number;
+      durationMonths?: number;
+      depositAmount?: number;
       totalRentAmount: number;
+      boreholeWaterRate?: number;
+      compoundCleaningRate?: number;
+      hasSmartLock?: boolean;
+      gracePeriodDays?: number;
       signatureAudit?: {
         typedName?: string;
         ipAddress?: string;
@@ -33,14 +41,22 @@ export interface TenancyDocumentProps {
 }
 
 export function TenancyDocument({ selectedActivation, onBack,showNav=true, isModal=false }: TenancyDocumentProps) {
-  // Utility function to safely format dates
-  const formatDate = (date: string | Date) => {
-    return new Date(date).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
+  const agreement = buildTenancyAgreementData({
+    tenantName: selectedActivation.user?.name,
+    propertyName: selectedActivation.lease?.propertyName,
+    propertyLocation: selectedActivation.lease?.propertyLocation,
+    unitNumber: selectedActivation.lease?.unitNumber,
+    startDate: selectedActivation.lease?.startDate,
+    endDate: selectedActivation.lease?.endDate,
+    monthlyRent: selectedActivation.lease?.monthlyRent,
+    durationMonths: selectedActivation.lease?.durationMonths,
+    depositAmount: selectedActivation.lease?.depositAmount,
+    totalRentAmount: selectedActivation.lease?.totalRentAmount,
+    boreholeWaterRate: selectedActivation.lease?.boreholeWaterRate,
+    compoundCleaningRate: selectedActivation.lease?.compoundCleaningRate,
+    hasSmartLock: selectedActivation.lease?.hasSmartLock,
+    gracePeriodDays: selectedActivation.lease?.gracePeriodDays,
+  });
 
   return (
     <div className={`font-sans print:bg-white print:absolute print:inset-0 print:w-full print:m-0 print:p-0 w-full box-border ${isModal ? "bg-white" : "min-h-screen bg-zinc-100/50 overflow-x-hidden"}`}>
@@ -96,36 +112,34 @@ export function TenancyDocument({ selectedActivation, onBack,showNav=true, isMod
           <div className={`font-serif text-zinc-800 leading-relaxed md:leading-[1.8] text-[10px] md:text-[14px] text-justify print:p-0 print:text-black w-full box-border ${isModal ? "p-4 md:p-8" : "p-5 md:p-14 lg:p-20"}`}>
             
             <div className="text-center mb-4 md:mb-6 w-full box-border">
+              <p className="text-[10px] md:text-xs font-bold uppercase tracking-[0.2em] text-zinc-500 mb-1">
+                {agreement.landlordName}
+              </p>
               <h2 className="text-sm md:text-xl font-bold uppercase tracking-widest border-b border-zinc-200/60 pb-2 md:pb-4 inline-block mx-auto text-zinc-900 break-words max-w-full">
-                Standard Tenancy Agreement
+                Tenancy Agreement
               </h2>
-              
             </div>
 
-            <div className="space-y-4 md:space-y-6 w-full box-border">
-              <p className="print:break-inside-avoid">
-                This Tenancy Agreement is formally established between <strong>WunkatHomes Ltd.</strong> (referred to as the "Landlord") and <strong>{selectedActivation.user.name}</strong> (referred to as the "Tenant").
-              </p>
-              
-              <p className="print:break-inside-avoid">
-                <strong>1. The Property:</strong> The Landlord agrees to rent, and the Tenant agrees to occupy the property known as <strong>{selectedActivation.lease.propertyName}</strong> located at <strong>{selectedActivation.lease.propertyLocation || `Unit ${selectedActivation.lease.unitNumber}`}</strong>.
-              </p>
-              
-              <p className="print:break-inside-avoid">
-                <strong>2. Lease Duration:</strong> This agreement begins on <strong>{formatDate(selectedActivation.lease.startDate)}</strong> and will remain active until <strong>{selectedActivation.lease.endDate ? formatDate(selectedActivation.lease.endDate) : "the end of the agreed term"}</strong>, unless ended earlier under the terms of this agreement.
-              </p>
-              
-              <p className="print:break-inside-avoid">
-                <strong>3. Rent & Payment:</strong> The total rent payment of <strong>GHS {selectedActivation.lease.totalRentAmount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong> has been successfully processed and verified.
-              </p>
-              
-              <p className="print:break-inside-avoid">
-                <strong>4. Smart Lock & Property Access:</strong> Access to the property is managed securely via a Tuya Smart Lock system. The Tenant agrees to keep their personal access PIN confidential and not share it with unauthorized individuals.
+            <div className="space-y-3 md:space-y-4 w-full box-border">
+              <p className="print:break-inside-avoid font-medium text-zinc-900">
+                {agreement.intro}
               </p>
 
-              <p className="print:break-inside-avoid">
-                <strong>5. Tenant Responsibilities:</strong> The Tenant agrees to maintain the interior of the property in good condition, use the property only for residential living, and allow the Landlord or maintenance teams to enter for repairs with fair prior notice.
-              </p>
+              {agreement.sections.map((section, idx) => (
+                <div key={section.heading || idx} className="space-y-2.5 md:space-y-3 pt-1">
+                  {section.heading && (
+                    <h3 className="text-xs md:text-sm font-bold uppercase tracking-wider text-zinc-900 pt-2 border-t border-zinc-100 print:break-after-avoid">
+                      {section.heading}
+                    </h3>
+                  )}
+                  {section.clauses.map((clause) => (
+                    <p key={clause.id} className="print:break-inside-avoid">
+                      <strong className="font-semibold mr-1.5">{clause.id}</strong>
+                      {clause.text}
+                    </p>
+                  ))}
+                </div>
+              ))}
             </div>
 
             {/* Document Signatures with "Live Ink" styling */}
@@ -135,7 +149,7 @@ export function TenancyDocument({ selectedActivation, onBack,showNav=true, isMod
                 <p className="text-[8px] md:text-[10px] uppercase tracking-widest text-zinc-400 font-bold mb-3 md:mb-6 truncate">Landlord Signature</p>
                 <div className="h-8 md:h-12 border-b border-zinc-300 flex items-end pb-1 md:pb-2">
                   <span className="text-lg  truncate w-full font-serif md:text-[11px]">
-                    WunkatHomes Ltd.
+                    WUNKAT ENTERPRISE
                   </span>
                 </div>
                 <p className="text-[9px] md:text-[11px] text-zinc-400 mt-2 md:mt-3 font-medium truncate">Verified System Counter-Signature</p>

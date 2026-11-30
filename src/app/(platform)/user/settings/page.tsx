@@ -6,6 +6,9 @@ import AccountSettingsForm from "@/components/account-settings-form";
 
 export default async function AccountSettingsPage() {
   const session = await getSession();
+  if (!session?.userId) {
+    redirect("/login");
+  }
 
   await connectToDatabase();
 

@@ -50,7 +50,7 @@ export function SignupForm({
       setErrorMessage(state.error);
     } else if (state?.success) {
       setErrorMessage("");
-      const userRole = state?.userRole;
+      const userRole = (state as any)?.userRole;
       const targetDestination = callbackUrl || (userRole === "Admin" ? "/admin/overview" : "/");
       router.push(targetDestination);
     }

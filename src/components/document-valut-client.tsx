@@ -17,6 +17,7 @@ interface DocumentVaultClientProps {
     totalRent: number;
     startDate: string;
     endDate: string;
+    hasSmartLock?: boolean;
     signature: {
       isSigned: boolean;
       typedName: string;
@@ -40,6 +41,7 @@ export default function DocumentVaultClient({ data }: DocumentVaultClientProps) 
       startDate: data.startDate,
       endDate: data.endDate,
       totalRentAmount: data.totalRent,
+      hasSmartLock: data.hasSmartLock,
       signatureAudit: {
         typedName: data.signature.typedName,
         ipAddress: data.signature.ipAddress,

@@ -70,6 +70,7 @@ export default async function SignLeasePage({
       : new Date().toLocaleDateString("en-GB"),
     propertyTitle: listingDoc?.title || "WunkatHomes Property",
     propertyLocation: locationString,
+    hasSmartLock: Boolean(listingDoc?.smartLock?.hasSmartLock),
   };
 
   return <SignLeaseClient data={serializedData} />;

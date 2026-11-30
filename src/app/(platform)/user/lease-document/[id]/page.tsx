@@ -65,6 +65,7 @@ export default async function LeaseDocumentPage({ params }: PageProps) {
     totalRent: lease.totalRentAmount,
     startDate: startDate.toLocaleDateString("en-GB"),
     endDate: endDate.toLocaleDateString("en-GB"),
+    hasSmartLock: Boolean(listingDoc?.smartLock?.hasSmartLock),
     signature: {
       isSigned: lease.signatureAudit?.isSigned || false,
       typedName: lease.signatureAudit?.typedName || "N/A",

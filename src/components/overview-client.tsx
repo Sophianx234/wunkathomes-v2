@@ -264,7 +264,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
       icon: Shield02Icon,
       title: "Offline Smart Locks",
       message: `There ${offlineLocksCount > 1 ? 'are' : 'is'} ${offlineLocksCount} smart lock${offlineLocksCount > 1 ? 's' : ''} currently offline that require${offlineLocksCount === 1 ? 's' : ''} attention.`,
-      link: "/admin/manage/locks",
+      link: "/admin/smartlocks",
       iconClass: "bg-rose-50 text-rose-700 border border-rose-200/60",
     });
   }
@@ -603,7 +603,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
               <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white flex-1 shadow-xs">
                 <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Recent Transactions</span>
-                  <Link href="/admin/transactions">
+                  <Link href="/admin/manage/transactions">
                     <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 active:scale-95 transition-colors">
                       <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
                     </Button>

@@ -31,10 +31,9 @@ export default function MapPicker() {
 
     const gc = new GeocodingControl({
       apiKey: maptilersdk.config.apiKey,
-      mapController: mapInstance,
       flyTo: true,
       placeholder: "Search for a location...",
-    });
+    } as any);
     mapInstance.addControl(gc, "top-left");
 
     const markerInstance = new maptilersdk.Marker({ color: "#09090b", draggable: true })

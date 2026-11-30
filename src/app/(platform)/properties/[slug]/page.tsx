@@ -92,11 +92,8 @@ export const mapToIProperty = (
   terms: { leaseTerm: null },
   smartLock: {
     hasSmartLock: doc.smartLock?.hasSmartLock ?? false,
-    accessInstructions: doc.smartLock?.accessInstructions,
   },
   images: doc.images ?? [],
-  createdAt: doc.createdAt,
-  updatedAt: doc.updatedAt,
   property: {
     propertyType: doc.propertyId?.propertyType ?? "Unknown",
     location: formatLocation(doc.propertyId?.location),
@@ -183,11 +180,11 @@ export default async function PropertyDetailsPage({
   let hasOccupied = false;
   if (session?.userId && listing.id) {
     const Lease = (await import("@/models/lease")).default;
-    hasOccupied = await Lease.exists({
+    hasOccupied = Boolean(await Lease.exists({
       userId: session.userId,
       listingId: listing.id,
       status: { $in: ["Active", "Expired"] }
-    });
+    }));
   }
 
   const hasReviewed = session?.userId
@@ -294,8 +291,8 @@ export default async function PropertyDetailsPage({
                   ]
                 : []),
               {
-                icon: listing.smartLock.hasSmartLock ? Key01Icon : Shield01Icon,
-                label: listing.smartLock.hasSmartLock
+                icon: listing.smartLock?.hasSmartLock ? Key01Icon : Shield01Icon,
+                label: listing.smartLock?.hasSmartLock
                   ? "Smart Lock"
                   : "Secure Entry",
               },

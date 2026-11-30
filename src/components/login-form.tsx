@@ -79,7 +79,7 @@ export function LoginForm({
         setSavedEmail(loginState.email);
         setCountdown(60);
       } else {
-        handleRedirect(loginState.redirectUrl);
+        handleRedirect(loginState.redirectUrl || "/");
       }
     }
   }, [loginState]);
@@ -90,7 +90,7 @@ export function LoginForm({
       setErrorMessage(verifyState.error);
     } else if (verifyState?.success) {
       setErrorMessage("");
-      handleRedirect(verifyState.redirectUrl);
+      handleRedirect(verifyState.redirectUrl || "/");
     }
   }, [verifyState]);
 
@@ -102,7 +102,7 @@ export function LoginForm({
     if (result.success) {
       setCountdown(60);
     } else {
-      setErrorMessage(result.error);
+      setErrorMessage(result.error || "Failed to resend verification code.");
     }
     setIsResending(false);
   };

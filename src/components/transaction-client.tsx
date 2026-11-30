@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { confirmManualRenewalAction } from "@/actions/admin/tenant.action";
 import {
   MoreHorizontalIcon,
   Search01Icon,
@@ -153,6 +156,8 @@ export default function TransactionsClient({
 }: {
   initialTransactions: TransactionRecord[];
 }) {
+  const router = useRouter();
+  const [isConfirmingRenewal, startRenewalTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<"all" | "success" | "pending">(
     "all",
   );
@@ -443,6 +448,24 @@ export default function TransactionsClient({
                         <DropdownMenuItem onClick={() => setSelectedTx(tx)}>
                           View Details
                         </DropdownMenuItem>
+                        {tx.status === "Pending" && tx.paymentPurpose === "Lease_Renewal" && (
+                          <DropdownMenuItem
+                            disabled={isConfirmingRenewal}
+                            onClick={() => {
+                              startRenewalTransition(async () => {
+                                const res = await confirmManualRenewalAction(tx.id);
+                                if (res.success) {
+                                  toast.success(res.message || "Lease renewal confirmed.");
+                                  router.refresh();
+                                } else {
+                                  toast.error(res.error || "Failed to confirm renewal.");
+                                }
+                              });
+                            }}
+                          >
+                            Confirm Lease Renewal
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
