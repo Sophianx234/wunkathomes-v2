@@ -26,6 +26,14 @@ const listingSchema = new mongoose.Schema({
     type: Number,
     required: true,
   },
+  autoCalculateSecurityDeposit: {
+    type: Boolean,
+    default: true,
+  },
+  securityDepositAmount: {
+    type: Number,
+    default: null,
+  },
   title: {
     type: String,
     required: true, // e.g., "Master Bedroom with Balcony"

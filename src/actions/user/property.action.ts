@@ -34,6 +34,11 @@ const createPropertySchema = z.object({
   roomType: z.enum(["Furnished", "Empty"]).optional().default("Empty"),
   status: z.enum(["Available", "Pending", "Rented", "Sold"]).default("Available"),
   price: z.coerce.number().positive("Price must be greater than 0"),
+  autoCalculateSecurityDeposit: z.boolean().default(true),
+  securityDepositAmount: z.preprocess(
+    (val) => (val === "" || val === null || val === undefined ? null : Number(val)),
+    z.number().min(0, "Security deposit cannot be negative").nullable().optional()
+  ),
   description: z.string().trim().min(20, "Description too short").max(5000),
 
   
@@ -136,6 +141,10 @@ export async function createPropertyAction(prevState: ActionState, formData: For
       propertyType: formData.get("propertyType"),
       description: formData.get("description"),
       price: formData.get("price"),
+      autoCalculateSecurityDeposit:
+        formData.get("autoCalculateSecurityDeposit") === "on" ||
+        formData.get("autoCalculateSecurityDeposit") === "true",
+      securityDepositAmount: formData.get("securityDepositAmount"),
       roomType: formData.get("roomType"),
       status: formData.get("status") || "Available",
       bedrooms: formData.get("bedrooms"),
@@ -188,6 +197,10 @@ export async function createPropertyAction(prevState: ActionState, formData: For
         roomType: validData.roomType,
         status: validData.status,
         price: validData.price,
+        autoCalculateSecurityDeposit: validData.autoCalculateSecurityDeposit,
+        securityDepositAmount: validData.autoCalculateSecurityDeposit
+          ? null
+          : (validData.securityDepositAmount ?? 0),
         title: validData.title,
         description: validData.description,
         features: { bedrooms: validData.bedrooms, bathrooms: validData.bathrooms, sizeSqm: validData.sizeSqm },
@@ -255,6 +268,10 @@ export async function editPropertyAction(prevState: ActionState, formData: FormD
       propertyType: formData.get("propertyType"),
       description: formData.get("description"),
       price: formData.get("price"),
+      autoCalculateSecurityDeposit:
+        formData.get("autoCalculateSecurityDeposit") === "on" ||
+        formData.get("autoCalculateSecurityDeposit") === "true",
+      securityDepositAmount: formData.get("securityDepositAmount"),
       roomType: formData.get("roomType"),
       status: formData.get("status") || "Available",
       bedrooms: formData.get("bedrooms"),
@@ -313,6 +330,10 @@ export async function editPropertyAction(prevState: ActionState, formData: FormD
         roomType: validData.roomType,
         status: validData.status,
         price: validData.price,
+        autoCalculateSecurityDeposit: validData.autoCalculateSecurityDeposit,
+        securityDepositAmount: validData.autoCalculateSecurityDeposit
+          ? null
+          : (validData.securityDepositAmount ?? 0),
         title: validData.title,
         description: validData.description,
         features: { bedrooms: validData.bedrooms, bathrooms: validData.bathrooms, sizeSqm: validData.sizeSqm },

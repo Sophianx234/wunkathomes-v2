@@ -44,9 +44,12 @@ export default function CreatePropertyForm({ unassignedLocks = [] }: { unassigne
   // NEW: State to track the Cloudinary upload phase
   const [isUploadingToCloud, setIsUploadingToCloud] = useState(false);
   
-  // NEW: Track listing type and room type for dynamic UI
+  // NEW: Track listing type, room type, and security deposit mode for dynamic UI
   const [listingType, setListingType] = useState("For_Rent");
   const [roomType, setRoomType] = useState("Empty");
+  const [basePrice, setBasePrice] = useState<string>("");
+  const [autoCalculateDeposit, setAutoCalculateDeposit] = useState(true);
+  const [manualDeposit, setManualDeposit] = useState<string>("");
 
   // Watch for state changes to trigger toasts and client-side redirects
   useEffect(() => {
@@ -205,15 +208,60 @@ export default function CreatePropertyForm({ unassignedLocks = [] }: { unassigne
                 id="price"
                 name="price"
                 type="number"
+                value={basePrice}
+                onChange={(e) => setBasePrice(e.target.value)}
                 placeholder="0.00"
                 className="h-10 bg-zinc-50/50 focus:ring-zinc-950"
                 required
               />
               {listingType === "For_Rent" && (
-                  <span className="text-[10px] text-zinc-600 font-medium">
-                    Note: Checkout will automatically enforce a {roomType === "Furnished" ? "2-day" : "2-month"} security deposit.
-                  </span>
-                )}
+                <div className="mt-2 p-3 rounded-lg border border-zinc-200/80 bg-zinc-50/60 space-y-2.5">
+                  <input
+                    type="hidden"
+                    name="autoCalculateSecurityDeposit"
+                    value={autoCalculateDeposit ? "true" : "false"}
+                  />
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="autoCalculateSecurityDeposit"
+                      checked={autoCalculateDeposit}
+                      onCheckedChange={(checked) => setAutoCalculateDeposit(Boolean(checked))}
+                    />
+                    <Label
+                      htmlFor="autoCalculateSecurityDeposit"
+                      className="text-xs font-medium text-zinc-800 cursor-pointer"
+                    >
+                      Auto-calculate Security Deposit ({roomType === "Furnished" ? "2-day" : "2-month"} rent)
+                    </Label>
+                  </div>
+                  {autoCalculateDeposit ? (
+                    <p className="text-[11px] text-zinc-500">
+                      Estimated deposit:{" "}
+                      <span className="font-semibold text-zinc-800">
+                        GH₵ {((Number(basePrice) || 0) * 2).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      <Label htmlFor="securityDepositAmount" className="text-[11px] font-medium text-zinc-700">
+                        Custom Security Deposit Amount (GH₵) *
+                      </Label>
+                      <Input
+                        id="securityDepositAmount"
+                        name="securityDepositAmount"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={manualDeposit}
+                        onChange={(e) => setManualDeposit(e.target.value)}
+                        placeholder="0.00"
+                        className="h-9 bg-white focus:ring-zinc-950"
+                        required
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label className="text-[13px] font-medium text-zinc-700">

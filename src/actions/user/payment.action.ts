@@ -32,7 +32,7 @@ const renewalSchema = z.object({
   leaseId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid Lease ID"),
 });
 
-import { calculateMilestones } from "@/lib/lease-utils";
+import { calculateListingSecurityDeposit, calculateMilestones } from "@/lib/lease-utils";
 
 // ============================================================================
 // 2. SERVER ACTIONS
@@ -91,7 +91,7 @@ export async function verifyPaystackPayment(
     const isRent = listing.listingType !== "For_Sale";
     
     let rentSubtotal = basePrice * rentDuration;
-    let securityDeposit = basePrice * 2; // Both use 2 units (days or months)
+    let securityDeposit = calculateListingSecurityDeposit(listing);
     
     const serverExpectedPrice = isRent ? (rentSubtotal + securityDeposit) : basePrice;
 
@@ -479,10 +479,7 @@ export async function createManualBankPaymentAction(payload: {
     const isRent = listing.listingType !== "For_Sale";
 
     const rentSubtotal = basePrice * validated.rentDuration;
-    let securityDeposit = 0;
-    if (isRent) {
-      securityDeposit = basePrice * 2;
-    }
+    const securityDeposit = isRent ? calculateListingSecurityDeposit(listing) : 0;
     const totalAmount = isRent ? rentSubtotal + securityDeposit : basePrice;
 
     const startDate = new Date(validated.selectedMoveInDate);

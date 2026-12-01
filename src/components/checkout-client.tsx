@@ -21,6 +21,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react"
 import { IProperty } from "@/components/property-card"
 import { createManualBankPaymentAction } from "@/actions/user/payment.action"
+import { calculateListingSecurityDeposit } from "@/lib/lease-utils"
 import { LoginModal } from "@/components/login-modal"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TenancyDocument } from "@/components/lease-document viewer"
@@ -110,11 +111,12 @@ export default function CheckoutClient({
 
   if (isRent) {
     rentSubtotal = basePrice * rentDuration;
-    if (roomType === 'Furnished') {
-      securityDeposit = basePrice * 2; // 2 days
-    } else {
-      securityDeposit = basePrice * 2; // 2 months
-    }
+    securityDeposit = calculateListingSecurityDeposit({
+      listingType: propType,
+      price: basePrice,
+      autoCalculateSecurityDeposit: listing?.autoCalculateSecurityDeposit,
+      securityDepositAmount: listing?.securityDepositAmount,
+    });
   }
 
   const finalTotal = isRent ? rentSubtotal + securityDeposit : basePrice;
