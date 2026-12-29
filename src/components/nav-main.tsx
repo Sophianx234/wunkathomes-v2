@@ -36,8 +36,9 @@ export function NavMain({
           <SidebarGroupContent className="flex flex-col gap-1">
             <SidebarMenu>
               {group.items.map((item) => {
-                // Check if current route exactly matches, or if we are inside a nested route
-                const isActive = pathname === item.url;
+                // Check if current route matches exactly or is a nested child route
+                const isActive =
+                  pathname === item.url || pathname.startsWith(`${item.url}/`);
 
                 return (
                   <SidebarMenuItem key={item.title}>

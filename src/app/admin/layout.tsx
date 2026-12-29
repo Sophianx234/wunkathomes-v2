@@ -6,6 +6,7 @@ import { connectToDatabase } from "@/config/DbConnect";
 import { getSession, SessionPayload } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import User from "@/models/user";
+import { redirect } from "next/navigation";
 import { Figtree, Geist, Geist_Mono } from "next/font/google";
 import '../globals.css';
 import { Toaster } from "@/components/ui/sonner";
@@ -31,10 +32,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getSession() as SessionPayload
-  
+  const session = await getSession() as SessionPayload | null;
+  if (!session?.userId) {
+    redirect("/login");
+  }
+
   await connectToDatabase();
   const dbUser = await User.findById(session.userId).lean();
+  if (!dbUser) {
+    redirect("/login");
+  }
 
   
 

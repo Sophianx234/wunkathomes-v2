@@ -25,28 +25,28 @@ function formatSegment(segment: string) {
 
 // Helper to determine if a generated href actually has a page
 function isClickableLink(href: string) {
-  // List of known exact paths that are just layout wrappers without pages
   const unclickableExact = [
+    "/admin",
     "/admin/manage",
   ]
-  
-  if (unclickableExact.includes(href)) return false
 
-  // Catch dynamic routes that don't have a root page
-  // e.g., /admin/properties/[slug] has no page, only /admin/properties/[slug]/edit does
-  const parts = href.split("/").filter(Boolean)
-  if (parts.length === 3 && parts[0] === "admin" && parts[1] === "properties") {
-    return false
-  }
+  if (unclickableExact.includes(href)) return false
 
   return true
 }
 
 export function SiteHeader() {
   const pathname = usePathname()
-  
-  // Split the pathname into an array and filter out any empty strings
-  const segments = pathname.split("/").filter(Boolean)
+
+  // Build visible breadcrumb items while hiding structural prefixes ("admin", "manage")
+  const rawSegments = pathname.split("/").filter(Boolean)
+  const visibleCrumbs = rawSegments
+    .map((segment, index) => ({
+      segment,
+      href: `/${rawSegments.slice(0, index + 1).join("/")}`,
+      title: formatSegment(segment),
+    }))
+    .filter((crumb) => crumb.segment !== "admin" && crumb.segment !== "manage" && crumb.segment !== "overview")
 
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
@@ -59,9 +59,9 @@ export function SiteHeader() {
         
         <Breadcrumb>
           <BreadcrumbList>
-            {/* Always show Home as the root */}
+            {/* Always show Dashboard as the root */}
             <BreadcrumbItem className="hidden md:block">
-              {segments.length === 0 ? (
+              {visibleCrumbs.length === 0 ? (
                 <BreadcrumbPage>Dashboard</BreadcrumbPage>
               ) : (
                 <BreadcrumbLink asChild>
@@ -70,28 +70,24 @@ export function SiteHeader() {
               )}
             </BreadcrumbItem>
 
-            {/* Render separators and dynamic path segments */}
-            {segments.length > 0 && <BreadcrumbSeparator className="hidden md:block" />}
+            {visibleCrumbs.length > 0 && <BreadcrumbSeparator className="hidden md:block" />}
             
-            {segments.map((segment, index) => {
-              const isLast = index === segments.length - 1
-              // Rebuild the URL path up to the current segment
-              const href = `/${segments.slice(0, index + 1).join("/")}`
-              const title = formatSegment(segment)
-              const clickable = !isLast && isClickableLink(href)
+            {visibleCrumbs.map((crumb, index) => {
+              const isLast = index === visibleCrumbs.length - 1
+              const clickable = !isLast && isClickableLink(crumb.href)
 
               return (
-                <React.Fragment key={href}>
+                <React.Fragment key={crumb.href}>
                   <BreadcrumbItem>
                     {isLast ? (
-                      <BreadcrumbPage>{title}</BreadcrumbPage>
+                      <BreadcrumbPage>{crumb.title}</BreadcrumbPage>
                     ) : clickable ? (
                       <BreadcrumbLink className="hidden md:block" asChild>
-                        <Link href={href}>{title}</Link>
+                        <Link href={crumb.href}>{crumb.title}</Link>
                       </BreadcrumbLink>
                     ) : (
                       <BreadcrumbPage className="hidden md:block text-muted-foreground font-normal">
-                        {title}
+                        {crumb.title}
                       </BreadcrumbPage>
                     )}
                   </BreadcrumbItem>
