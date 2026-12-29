@@ -172,6 +172,11 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
     router.push(`${pathname}?${params.toString()}`)
   }
 
+  const years = React.useMemo(() => {
+    const nowYear = new Date().getFullYear();
+    return Array.from(new Set([nowYear, nowYear - 1, nowYear - 2, selectedYear].filter(Boolean) as number[])).sort((a, b) => b - a);
+  }, [selectedYear]);
+
   React.useEffect(() => {
     setIsMounted(true)
   }, [])
@@ -270,34 +275,57 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-4 lg:p-8 lg:pt-0 font-sans selection:bg-zinc-200">
-      <div className="mx-auto max-w-[1500px] space-y-6">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans selection:bg-zinc-200">
+      <div className="mx-auto max-w-[1440px] pt-6 space-y-5">
+        {/* PAGE HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+              Portfolio Overview
+            </h1>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Real-time revenue, occupancy, smart lock health, and operational alerts.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link href="/admin/properties">
+              <Button variant="outline" size="sm" className="h-8 px-3 text-xs font-medium border-zinc-200/80 bg-white">
+                Properties
+              </Button>
+            </Link>
+            <Link href="/admin/manage/tenants">
+              <Button size="sm" className="h-8 px-3 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white">
+                Manage Tenants
+              </Button>
+            </Link>
+          </div>
+        </div>
         
         {/* ========================================================= */}
         {/* DYNAMIC ALERT STACK */}
         {/* ========================================================= */}
         {activeAlerts.length > 0 && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5">
             {activeAlerts.map((alert) => (
               <div 
                 key={alert.id} 
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 md:p-5 rounded-xl border border-zinc-200/80 bg-white shadow-xs transition-colors"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border border-zinc-200/80 bg-white transition-colors"
               >
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${alert.iconClass}`}>
-                    <HugeiconsIcon icon={alert.icon} size={18} />
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 ${alert.iconClass}`}>
+                    <HugeiconsIcon icon={alert.icon} size={16} />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-sm font-semibold tracking-tight text-zinc-900 mb-0.5">{alert.title}</h4>
-                    <p className="text-xs md:text-sm font-normal text-zinc-600 leading-relaxed">{alert.message}</p>
+                    <h4 className="text-xs font-semibold tracking-tight text-zinc-900 mb-0.5">{alert.title}</h4>
+                    <p className="text-xs font-normal text-zinc-600 leading-relaxed">{alert.message}</p>
                   </div>
                 </div>
                 <Link 
                   href={alert.link} 
-                  className="shrink-0 px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium rounded-lg transition-colors duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-xs"
+                  className="shrink-0 h-8 px-3 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium rounded-md transition-colors flex items-center justify-center gap-1.5"
                 >
                   <span>Review Action</span>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={14} className="text-white" />
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={13} className="text-white" />
                 </Link>
               </div>
             ))}
@@ -313,7 +341,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             {/* Left Col (4 Cards - 2x2 Grid) */}
             <div className="grid grid-cols-2 gap-5 lg:col-span-8">
               {/* Card 1: Revenue */}
-              <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 flex flex-col justify-between">
+              <div className="rounded-lg border border-zinc-200/80 bg-white p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Total Revenue</span>
@@ -352,7 +380,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
               </div>
 
               {/* Card 2: Occupancy */}
-              <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 flex flex-col justify-between">
+              <div className="rounded-lg border border-zinc-200/80 bg-white p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Occupied Properties</span>
@@ -390,7 +418,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
               </div>
 
               {/* Card 3: Current Residents */}
-              <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 flex flex-col justify-between">
+              <div className="rounded-lg border border-zinc-200/80 bg-white p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Current Tenants</span>
@@ -410,7 +438,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
               </div>
 
               {/* Card 4: Open Work Orders */}
-              <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5 flex flex-col justify-between">
+              <div className="rounded-lg border border-zinc-200/80 bg-white p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Maintenance Requests</span>
@@ -438,7 +466,7 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
 
             {/* Middle Col: Asset Status Donut */}
             <div className="lg:col-span-4 h-full">
-              <div className="flex flex-col h-full rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5">
+              <div className="flex flex-col h-full rounded-lg border border-zinc-200/80 bg-white p-5">
                 <div className="pb-1">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Properties Status</span>
                 </div>
@@ -506,17 +534,19 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             
             {/* Left 2/3: Revenue Chart */}
             <div className="lg:col-span-8 h-full">
-              <div className="flex flex-col h-full rounded-xl border border-zinc-200/80 bg-white shadow-xs p-5">
+              <div className="flex flex-col h-full rounded-lg border border-zinc-200/80 bg-white p-5">
                 <div className="flex items-center justify-between pb-3">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Revenue Overview</span>
                   <Select value={currentYearStr} onValueChange={handleYearChange}>
-                    <SelectTrigger className="h-8 px-2.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 transition-colors focus:ring-0">
+                    <SelectTrigger className="h-8 px-2.5 rounded-md border border-zinc-200/80 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 transition-colors focus:ring-0">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="rounded-lg">
-                      <SelectItem value="2026">2026</SelectItem>
-                      <SelectItem value="2025">2025</SelectItem>
-                      <SelectItem value="2024">2024</SelectItem>
+                    <SelectContent className="rounded-md">
+                      {years.map((y) => (
+                        <SelectItem key={y} value={y.toString()} className="text-xs">
+                          {y}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -552,10 +582,10 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             <div className="lg:col-span-4 flex flex-col gap-5">
               <div className="grid grid-cols-2 gap-5">
                 {/* Card 5: Smart Locks */}
-                <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-4 flex flex-col justify-between">
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-4 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Smart Locks</span>
-                    <div className="w-7 h-7 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-600">
+                    <div className="w-7 h-7 rounded-md bg-zinc-100 flex items-center justify-center text-zinc-600">
                       <HugeiconsIcon icon={Shield02Icon} size={15} />
                     </div>
                   </div>
@@ -570,14 +600,14 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
                       </span>
                       <span className="flex items-center text-zinc-500">
                         <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 mr-1"></span>
-                        {metrics.offlineLocks} Offline
+                        {offlineLocksCount} Offline
                       </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Card 6: Site Schedules */}
-                <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs p-4 flex flex-col justify-between">
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-4 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Tours</span>
                     <div className="w-7 h-7 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-600">
@@ -600,21 +630,21 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
               </div>
 
               {/* Table 1: Recent Transactions */}
-              <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white flex-1 shadow-xs">
-                <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
+              <div className="overflow-hidden rounded-lg border border-zinc-200/80 bg-white flex-1">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Recent Transactions</span>
                   <Link href="/admin/manage/transactions">
-                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 active:scale-95 transition-colors">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors">
                       <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
                     </Button>
                   </Link>
                 </div>
                 <Table>
-                  <TableHeader>
-                    <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                      <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Target</TableHead>
-                      <TableHead className="h-9 text-right text-xs font-medium text-zinc-500">Amount</TableHead>
-                      <TableHead className="h-9 px-5 text-right text-xs font-medium text-zinc-500">Status</TableHead>
+                  <TableHeader className="bg-zinc-50/70">
+                    <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                      <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Target</TableHead>
+                      <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Amount</TableHead>
+                      <TableHead className="h-9 px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -654,17 +684,17 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             
             {/* Left 2/3: Table 2 - Recent Listings */}
             <div className="lg:col-span-8">
-              <div className="h-full overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs">
-                <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
+              <div className="h-full overflow-hidden rounded-lg border border-zinc-200/80 bg-white">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Recently Published</span>
                 </div>
                 <Table>
-                  <TableHeader>
-                    <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                      <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Listing</TableHead>
-                      <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Price</TableHead>
-                      <TableHead className="h-9 text-xs font-medium text-zinc-500">Status</TableHead>
-                      <TableHead className="h-9 text-right text-xs font-medium text-zinc-500 pr-5">Action</TableHead>
+                  <TableHeader className="bg-zinc-50/70">
+                    <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                      <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Listing</TableHead>
+                      <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Price</TableHead>
+                      <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Status</TableHead>
+                      <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 pr-4">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -715,19 +745,21 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
 
             {/* Right 1/3: Table 3 - Due Rents */}
             <div className="lg:col-span-4">
-              <div className="h-full overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs">
-                <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
+              <div className="h-full overflow-hidden rounded-lg border border-zinc-200/80 bg-white">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Outstanding Rentals</span>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 active:scale-95 transition-colors">
-                    <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
-                  </Button>
+                  <Link href="/admin/manage/tenants">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors">
+                      <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
+                    </Button>
+                  </Link>
                 </div>
                 <Table>
-                  <TableHeader>
-                    <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                      <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Target</TableHead>
-                      <TableHead className="h-9 text-right text-xs font-medium text-zinc-500">Amount Due</TableHead>
-                      <TableHead className="h-9 px-5 text-right text-xs font-medium text-zinc-500">Timeline</TableHead>
+                  <TableHeader className="bg-zinc-50/70">
+                    <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                      <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Target</TableHead>
+                      <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Amount Due</TableHead>
+                      <TableHead className="h-9 px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Timeline</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -766,22 +798,22 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             
             {/* Recently Booked Tours */}
             <div className="lg:col-span-12 h-full">
-              <div className="h-full flex flex-col overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs">
-                <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
+              <div className="h-full flex flex-col overflow-hidden rounded-lg border border-zinc-200/80 bg-white">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Recently Booked Tours</span>
-                  <Button variant="ghost" size="sm" className="text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg active:scale-[0.98] transition-colors" asChild>
+                  <Button variant="ghost" size="sm" className="h-7 text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-md transition-colors" asChild>
                     <Link href="/admin/manage/tours">View All <HugeiconsIcon icon={ArrowRight01Icon} className="ml-1 size-3" /></Link>
                   </Button>
                 </div>
                 <div className="flex-1 overflow-auto">
                   <Table>
-                    <TableHeader>
-                      <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                        <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Client</TableHead>
-                        <TableHead className="h-9 text-xs font-medium text-zinc-500">Property</TableHead>
-                        <TableHead className="h-9 text-xs font-medium text-zinc-500">Date & Time</TableHead>
-                        <TableHead className="h-9 text-xs font-medium text-zinc-500">Type</TableHead>
-                        <TableHead className="h-9 px-5 text-right text-xs font-medium text-zinc-500">Status</TableHead>
+                    <TableHeader className="bg-zinc-50/70">
+                      <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                        <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Client</TableHead>
+                        <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Property</TableHead>
+                        <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Date & Time</TableHead>
+                        <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Type</TableHead>
+                        <TableHead className="h-9 px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -838,20 +870,22 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
 
             {/* Occupancy by Property Type */}
             <div className="lg:col-span-12 h-full">
-              <div className="h-full flex flex-col overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs">
-                <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
+              <div className="h-full flex flex-col overflow-hidden rounded-lg border border-zinc-200/80 bg-white">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
                   <span className="text-sm font-semibold tracking-tight text-zinc-900">Occupancy by Type</span>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 active:scale-95 transition-colors">
-                    <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
-                  </Button>
+                  <Link href="/admin/properties">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors">
+                      <HugeiconsIcon icon={ArrowUpRight01Icon} size={15} />
+                    </Button>
+                  </Link>
                 </div>
                 <div className="flex-1 overflow-auto">
                   <Table>
-                    <TableHeader>
-                      <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                        <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Property Type</TableHead>
-                        <TableHead className="h-9 text-right text-xs font-medium text-zinc-500">Total</TableHead>
-                        <TableHead className="h-9 px-5 text-right text-xs font-medium text-zinc-500">Occupancy</TableHead>
+                    <TableHeader className="bg-zinc-50/70">
+                      <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                        <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Property Type</TableHead>
+                        <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Total</TableHead>
+                        <TableHead className="h-9 px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Occupancy</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -894,21 +928,23 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
             </div>
 
             {/* Table: Tenant Reviews */}
-            <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs lg:col-span-12">
-              <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
-                <span className="text-sm font-semibold tracking-tight text-zinc-900">Tenant Feedback & Reviews</span>
-                <Button variant="outline" size="sm" className="h-7 text-xs px-3 font-medium text-zinc-700 hover:text-zinc-900 rounded-lg border-zinc-200 active:scale-[0.98] transition-colors">
-                  View Audit Log
-                </Button>
+            <div className="overflow-hidden rounded-lg border border-zinc-200/80 bg-white lg:col-span-12">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
+                <span className="text-sm font-semibold tracking-tight text-zinc-900">Tenant Feedback &amp; Reviews</span>
+                <Link href="/admin/manage/access-logs">
+                  <Button variant="outline" size="sm" className="h-7 text-xs px-3 font-medium text-zinc-700 hover:text-zinc-900 rounded-md border-zinc-200/80 transition-colors">
+                    View Audit Log
+                  </Button>
+                </Link>
               </div>
               <Table>
-                <TableHeader>
-                  <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                    <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500 w-[220px]">Reviewer</TableHead>
-                    <TableHead className="h-9 text-xs font-medium text-zinc-500 w-[200px]">Property</TableHead>
-                    <TableHead className="h-9 text-xs font-medium text-zinc-500 w-[120px]">Rating</TableHead>
-                    <TableHead className="h-9 text-xs font-medium text-zinc-500">Feedback</TableHead>
-                    <TableHead className="h-9 text-right text-xs font-medium text-zinc-500 w-[120px]">Date</TableHead>
+                <TableHeader className="bg-zinc-50/70">
+                  <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                    <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[220px]">Reviewer</TableHead>
+                    <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[200px]">Property</TableHead>
+                    <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[120px]">Rating</TableHead>
+                    <TableHead className="h-9 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Feedback</TableHead>
+                    <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 w-[120px]">Date</TableHead>
                     <TableHead className="h-9 w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1001,22 +1037,22 @@ export default function PortfolioDashboardClient({ data, selectedYear }: Dashboa
 
           {/* ROW 5: Security & Hardware Events */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs lg:col-span-12">
-              <div className="flex items-center justify-between p-4 md:p-5 border-b border-zinc-100">
-                <span className="text-sm font-semibold tracking-tight text-zinc-900">Recent Security & Access Events</span>
+            <div className="overflow-hidden rounded-lg border border-zinc-200/80 bg-white lg:col-span-12">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-200/80">
+                <span className="text-sm font-semibold tracking-tight text-zinc-900">Recent Security &amp; Access Events</span>
                 <Link href="/admin/smartlocks">
-                  <Button variant="outline" size="sm" className="h-7 text-xs px-3 font-medium text-zinc-700 hover:text-zinc-900 rounded-lg border-zinc-200 active:scale-[0.98] transition-colors">
+                  <Button variant="outline" size="sm" className="h-7 text-xs px-3 font-medium text-zinc-700 hover:text-zinc-900 rounded-md border-zinc-200/80 transition-colors">
                     Manage Fleet
                   </Button>
                 </Link>
               </div>
               <Table>
-                <TableHeader>
-                  <TableRow className="border-b border-zinc-100 hover:bg-transparent">
-                    <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Actor</TableHead>
-                    <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Event</TableHead>
-                    <TableHead className="h-9 px-5 text-xs font-medium text-zinc-500">Target Lock</TableHead>
-                    <TableHead className="h-9 text-right text-xs font-medium text-zinc-500 pr-5">Time</TableHead>
+                <TableHeader className="bg-zinc-50/70">
+                  <TableRow className="border-b border-zinc-200/80 hover:bg-transparent">
+                    <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Actor</TableHead>
+                    <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Event</TableHead>
+                    <TableHead className="h-9 px-4 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Target Lock</TableHead>
+                    <TableHead className="h-9 text-right text-[11px] font-semibold uppercase tracking-wider text-zinc-500 pr-4">Time</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
