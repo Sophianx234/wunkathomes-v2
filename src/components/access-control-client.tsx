@@ -1,29 +1,22 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Search01Icon,
-  FilterIcon,
   ViewIcon,
   ViewOffIcon,
-  FingerAccessIcon,
   Refresh01Icon,
-  Alert01Icon,
-  CheckmarkCircle01Icon,
-  Clock01Icon,
   Key01Icon,
   UserGroupIcon,
   GridIcon,
   Wifi01Icon,
   WifiDisconnected01Icon,
   BatteryFullIcon,
-  Door01Icon,
-  Settings01Icon,
   LinkSquare01Icon,
-  BedSingle01Icon,
-  Bathtub01Icon,
-  Maximize01Icon,
+  Clock01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
@@ -31,7 +24,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -48,1202 +40,828 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import Image from "next/image";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  remoteUnlockAction,
+  resetTenantPinAction,
+  generateVendorPinAction,
+  revokeTemporaryPinAction,
+} from "@/actions/admin/smartlock.action";
+import { toggleAccountStatus } from "@/actions/admin/tenant.action";
 
-// --- TYPES & SCHEMAS ---
-type AccessRights =
+export type AccessRights =
   | "Access_Granted"
   | "Manually_Revoked"
   | "Grace_Period_Override";
-type ViewPerspective = "unit" | "tenant";
-type TenantFilterPill = "all" | "revoked" | "grace";
-type UnitFilterPill = "all" | "vacant" | "low_battery" | "offline";
 
-interface ListingDetails {
+export interface ListingDetails {
   id: string;
   title: string;
   image: string;
   features: { bedrooms: number; bathrooms: number; sizeSqm: number };
 }
 
-interface TenantAccessRecord {
+export interface TenantAccessRecord {
   id: string;
+  userId: string;
   user: {
     name: string;
     phone: string;
     email: string;
     profilePicture: string;
+    accountStatus: string;
   };
   unit: {
     propertyName: string;
-    unitNumber: string;
+    listingSlug: string;
     location: string;
     listingDetails: ListingDetails;
   };
+  tuyaDeviceId: string | null;
+  lockOnline: boolean;
+  batteryLevel: number;
   accessRights: AccessRights;
   assignedPin: string;
-  logs: Array<{
-    id: string;
-    event: string;
-    timestamp: string;
-    completed: boolean;
-  }>;
+  leaseStatus: string;
+  endDate: string;
 }
 
-interface UnitAccessRecord {
+export interface UnitAccessRecord {
   id: string;
+  tuyaDeviceId: string;
+  lockName: string;
   propertyName: string;
-  unitNumber: string;
+  listingSlug: string;
   location: string;
   connection: "Online" | "Offline";
+  lockStatus: string;
   batteryLevel: number;
   occupancy: "Occupied" | "Vacant";
   tenantName?: string;
-  masterPin: string;
+  activeLeaseId: string | null;
+  assignedPin: string;
+  activeTempPins: Array<{
+    pinId: string;
+    name: string;
+    pinMasked: string;
+    expiresAt: string;
+  }>;
   listingDetails: ListingDetails;
 }
 
-// --- HARDWARE SIMULATION MOCK DATA ---
-const MOCK_TENANT_ACCESS: TenantAccessRecord[] = [
-  {
-    id: "acc_001",
-    user: {
-      name: "Kwame Mensah",
-      phone: "+233 54 123 4567",
-      email: "kwame.m@example.com",
-      profilePicture: "https://i.pravatar.cc/150?u=kwame",
-    },
-    unit: {
-      propertyName: "The Heights",
-      unitNumber: "Apt 4B",
-      location: "east_legon",
-      listingDetails: {
-        id: "LST-001",
-        title: "Master Bedroom with Balcony",
-        image:
-          "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=400&auto=format&fit=crop",
-        features: { bedrooms: 1, bathrooms: 1, sizeSqm: 45 },
-      },
-    },
-    accessRights: "Access_Granted",
-    assignedPin: "482910",
-    logs: [
-      {
-        id: "log_1",
-        event: "Deposit Paid - PIN Issued",
-        timestamp: "12 May 2026, 09:14 AM",
-        completed: true,
-      },
-      {
-        id: "log_2",
-        event: "Ghana Card Verified",
-        timestamp: "12 May 2026, 11:30 AM",
-        completed: true,
-      },
-      {
-        id: "log_3",
-        event: "Manual Overrides Active",
-        timestamp: "No overrides active",
-        completed: false,
-      },
-    ],
-  },
-  {
-    id: "acc_002",
-    user: {
-      name: "Abena Osei",
-      phone: "+233 20 987 6543",
-      email: "abena.osei@example.com",
-      profilePicture: "https://i.pravatar.cc/150?u=abena",
-    },
-    unit: {
-      propertyName: "Cantonments Villas",
-      unitNumber: "Villa 2",
-      location: "cantonments",
-      listingDetails: {
-        id: "LST-002",
-        title: "Luxury 3-Bedroom Suite",
-        image:
-          "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=400&auto=format&fit=crop",
-        features: { bedrooms: 3, bathrooms: 3, sizeSqm: 180 },
-      },
-    },
-    accessRights: "Manually_Revoked",
-    assignedPin: "910245",
-    logs: [
-      {
-        id: "log_4",
-        event: "Deposit Paid - PIN Issued",
-        timestamp: "01 May 2026, 14:22 PM",
-        completed: true,
-      },
-      {
-        id: "log_5",
-        event: "Ghana Card Verified",
-        timestamp: "02 May 2026, 10:05 AM",
-        completed: true,
-      },
-      {
-        id: "log_6",
-        event: "Admin Lockout Active",
-        timestamp: "Revocation active by Admin",
-        completed: true,
-      },
-    ],
-  },
-  {
-    id: "acc_003",
-    user: {
-      name: "Daniel Tetteh",
-      phone: "+233 24 555 8899",
-      email: "dtetteh@example.com",
-      profilePicture: "",
-    },
-    unit: {
-      propertyName: "Airport Res. Apartments",
-      unitNumber: "Apt 1A",
-      location: "airport_res",
-      listingDetails: {
-        id: "LST-003",
-        title: "Studio Apartment",
-        image:
-          "https://images.unsplash.com/photo-1621360841013-c76831f1e35d?q=80&w=400&auto=format&fit=crop",
-        features: { bedrooms: 1, bathrooms: 1, sizeSqm: 35 },
-      },
-    },
-    accessRights: "Grace_Period_Override",
-    assignedPin: "110293",
-    logs: [
-      {
-        id: "log_7",
-        event: "Deposit Paid - PIN Issued",
-        timestamp: "15 May 2026, 16:40 PM",
-        completed: true,
-      },
-      {
-        id: "log_8",
-        event: "Ghana Card Verified",
-        timestamp: "Awaiting manual audit",
-        completed: false,
-      },
-      {
-        id: "log_9",
-        event: "Grace Period Active",
-        timestamp: "Grace period bypass active",
-        completed: true,
-      },
-    ],
-  },
-];
-
-const MOCK_UNIT_ACCESS: UnitAccessRecord[] = [
-  {
-    id: "u_001",
-    propertyName: "The Heights",
-    unitNumber: "Apt 4B",
-    location: "east_legon",
-    connection: "Online",
-    batteryLevel: 87,
-    occupancy: "Occupied",
-    tenantName: "Kwame Mensah",
-    masterPin: "009912",
-    listingDetails: {
-      id: "LST-001",
-      title: "Master Bedroom with Balcony",
-      image:
-        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=400&auto=format&fit=crop",
-      features: { bedrooms: 1, bathrooms: 1, sizeSqm: 45 },
-    },
-  },
-  {
-    id: "u_002",
-    propertyName: "The Heights",
-    unitNumber: "Apt 4C",
-    location: "east_legon",
-    connection: "Offline",
-    batteryLevel: 12,
-    occupancy: "Vacant",
-    masterPin: "881204",
-    listingDetails: {
-      id: "LST-004",
-      title: "Executive 2-Bed Unit",
-      image:
-        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=400&auto=format&fit=crop",
-      features: { bedrooms: 2, bathrooms: 2, sizeSqm: 85 },
-    },
-  },
-  {
-    id: "u_003",
-    propertyName: "Cantonments Villas",
-    unitNumber: "Villa 2",
-    location: "cantonments",
-    connection: "Online",
-    batteryLevel: 94,
-    occupancy: "Occupied",
-    tenantName: "Abena Osei",
-    masterPin: "112233",
-    listingDetails: {
-      id: "LST-002",
-      title: "Luxury 3-Bedroom Suite",
-      image:
-        "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=400&auto=format&fit=crop",
-      features: { bedrooms: 3, bathrooms: 3, sizeSqm: 180 },
-    },
-  },
-  {
-    id: "u_004",
-    propertyName: "Airport Res. Apartments",
-    unitNumber: "Apt 1A",
-    location: "airport_res",
-    connection: "Online",
-    batteryLevel: 45,
-    occupancy: "Vacant",
-    masterPin: "445566",
-    listingDetails: {
-      id: "LST-003",
-      title: "Studio Apartment",
-      image:
-        "https://images.unsplash.com/photo-1621360841013-c76831f1e35d?q=80&w=400&auto=format&fit=crop",
-      features: { bedrooms: 1, bathrooms: 1, sizeSqm: 35 },
-    },
-  },
-];
-
-// --- BRAND DESIGN HELPERS ---
-const getAccessBadgeStyle = (rights: AccessRights) => {
-  switch (rights) {
-    case "Access_Granted":
-      return "bg-emerald-50/50 text-emerald-700 border-emerald-200/60 rounded-lg font-medium";
-    case "Manually_Revoked":
-      return "bg-zinc-50 text-zinc-700 font-bold border-zinc-300 rounded-lg";
-    case "Grace_Period_Override":
-      return "bg-zinc-50/50 text-zinc-700 border-zinc-200/60 rounded-lg font-medium";
-  }
-};
-
-const getBatteryColor = (level: number) => {
-  if (level > 50) return "text-emerald-500";
-  if (level > 20) return "text-zinc-500";
-  return "text-zinc-500";
-};
-
-export default function AccessControlDashboard() {
-  const [isMounted, setIsMounted] = useState(false);
-
-  // Global Layout States
-  const [perspective, setPerspective] = useState<ViewPerspective>("tenant");
-  const [locationFilter, setLocationFilter] = useState("all");
+export default function AccessControlDashboard({
+  initialUnits,
+  initialTenants,
+}: {
+  initialUnits: UnitAccessRecord[];
+  initialTenants: TenantAccessRecord[];
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [perspective, setPerspective] = useState<"unit" | "tenant">("unit");
   const [searchQuery, setSearchQuery] = useState("");
+  const [unitFilter, setUnitFilter] = useState<"all" | "occupied" | "vacant" | "offline" | "low_battery">("all");
+  const [tenantFilter, setTenantFilter] = useState<"all" | AccessRights>("all");
 
-  // Tenant Specific States
-  const [tenantPill, setTenantPill] = useState<TenantFilterPill>("all");
-  const [tenantStatusFilter, setTenantStatusFilter] = useState("all");
-  const [selectedTenantAccess, setSelectedTenantAccess] =
-    useState<TenantAccessRecord | null>(null);
-  const [tenantPinInput, setTenantPinInput] = useState("");
-  const [isTenantPinEditing, setIsTenantPinEditing] = useState(false);
-  const [sheetAccessStatus, setSheetAccessStatus] =
-    useState<AccessRights>("Access_Granted");
-  const [revealedTenantPins, setRevealedTenantPins] = useState<
-    Record<string, boolean>
-  >({});
+  const [revealedPins, setRevealedPins] = useState<Record<string, boolean>>({});
+  const [selectedUnit, setSelectedUnit] = useState<UnitAccessRecord | null>(null);
+  const [selectedTenant, setSelectedTenant] = useState<TenantAccessRecord | null>(null);
 
-  // Unit Specific States
-  const [unitPill, setUnitPill] = useState<UnitFilterPill>("all");
-  const [selectedUnitAccess, setSelectedUnitAccess] =
-    useState<UnitAccessRecord | null>(null);
-  const [revealedUnitPins, setRevealedUnitPins] = useState<
-    Record<string, boolean>
-  >({});
+  const [vendorName, setVendorName] = useState("");
+  const [vendorHours, setVendorHours] = useState(2);
+  const [generatedTempPin, setGeneratedTempPin] = useState<string | null>(null);
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const stats = useMemo(() => {
+    const onlineUnits = initialUnits.filter((u) => u.connection === "Online").length;
+    const offlineOrLow = initialUnits.filter(
+      (u) => u.connection === "Offline" || u.batteryLevel <= 20
+    ).length;
+    const activeGrants = initialTenants.filter((t) => t.accessRights === "Access_Granted").length;
+    const graceOrRevoked = initialTenants.filter((t) => t.accessRights !== "Access_Granted").length;
+    return {
+      totalUnits: initialUnits.length,
+      onlineUnits,
+      offlineOrLow,
+      activeGrants,
+      graceOrRevoked,
+    };
+  }, [initialUnits, initialTenants]);
 
-  // --- HANDLERS ---
-  const handleConfigureTenant = (record: TenantAccessRecord) => {
-    setSelectedTenantAccess(record);
-    setTenantPinInput(record.assignedPin);
-    setIsTenantPinEditing(false);
-    setSheetAccessStatus(record.accessRights);
-  };
+  const filteredUnits = useMemo(() => {
+    return initialUnits.filter((u) => {
+      if (unitFilter === "occupied" && u.occupancy !== "Occupied") return false;
+      if (unitFilter === "vacant" && u.occupancy !== "Vacant") return false;
+      if (unitFilter === "offline" && u.connection !== "Offline") return false;
+      if (unitFilter === "low_battery" && u.batteryLevel > 20) return false;
 
-  const handleConfigureUnit = (record: UnitAccessRecord) => {
-    setSelectedUnitAccess(record);
-  };
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        return (
+          u.lockName.toLowerCase().includes(q) ||
+          u.propertyName.toLowerCase().includes(q) ||
+          (u.tenantName || "").toLowerCase().includes(q) ||
+          u.tuyaDeviceId.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [initialUnits, unitFilter, searchQuery]);
 
-  const togglePinVisibility = (
-    id: string,
-    type: "tenant" | "unit",
-    e: React.MouseEvent,
-  ) => {
+  const filteredTenants = useMemo(() => {
+    return initialTenants.filter((t) => {
+      if (tenantFilter !== "all" && t.accessRights !== tenantFilter) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        return (
+          t.user.name.toLowerCase().includes(q) ||
+          t.unit.propertyName.toLowerCase().includes(q) ||
+          t.assignedPin.includes(q)
+        );
+      }
+      return true;
+    });
+  }, [initialTenants, tenantFilter, searchQuery]);
+
+  const togglePin = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (type === "tenant") {
-      setRevealedTenantPins((prev) => ({ ...prev, [id]: !prev[id] }));
-    } else {
-      setRevealedUnitPins((prev) => ({ ...prev, [id]: !prev[id] }));
-    }
+    setRevealedPins((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // --- DATA FILTERING ---
-  const filteredTenantData = useMemo(() => {
-    return MOCK_TENANT_ACCESS.filter((record) => {
-      if (
-        tenantPill === "revoked" &&
-        record.accessRights !== "Manually_Revoked"
-      )
-        return false;
-      if (
-        tenantPill === "grace" &&
-        record.accessRights !== "Grace_Period_Override"
-      )
-        return false;
-      if (locationFilter !== "all" && record.unit.location !== locationFilter)
-        return false;
-      if (
-        tenantStatusFilter !== "all" &&
-        record.accessRights !== tenantStatusFilter
-      )
-        return false;
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        return (
-          record.user.name.toLowerCase().includes(query) ||
-          record.unit.propertyName.toLowerCase().includes(query) ||
-          record.unit.unitNumber.toLowerCase().includes(query) ||
-          record.assignedPin.includes(query)
-        );
+  const handleRemoteUnlock = (deviceId: string) => {
+    startTransition(async () => {
+      const res = await remoteUnlockAction(deviceId);
+      if (res.success) {
+        toast.success("Door unlocked remotely.");
+      } else {
+        toast.error(res.error || "Failed to unlock door.");
       }
-      return true;
     });
-  }, [searchQuery, locationFilter, tenantStatusFilter, tenantPill]);
+  };
 
-  const filteredUnitData = useMemo(() => {
-    return MOCK_UNIT_ACCESS.filter((record) => {
-      if (unitPill === "vacant" && record.occupancy !== "Vacant") return false;
-      if (unitPill === "low_battery" && record.batteryLevel > 20) return false;
-      if (unitPill === "offline" && record.connection !== "Offline")
-        return false;
-      if (locationFilter !== "all" && record.location !== locationFilter)
-        return false;
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        return (
-          record.propertyName.toLowerCase().includes(query) ||
-          record.unitNumber.toLowerCase().includes(query)
-        );
+  const handleResetPin = (deviceId: string, leaseId: string) => {
+    startTransition(async () => {
+      const res = await resetTenantPinAction(deviceId, leaseId);
+      if (res.success) {
+        toast.success("New door PIN generated and synced.");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to reset PIN.");
       }
-      return true;
     });
-  }, [searchQuery, locationFilter, unitPill]);
+  };
 
-  if (!isMounted) return null;
+  const handleGenerateTempPin = (deviceId: string) => {
+    if (!vendorName.trim()) {
+      toast.error("Please enter a label for this temporary PIN.");
+      return;
+    }
+    startTransition(async () => {
+      const res = await generateVendorPinAction(deviceId, vendorHours, vendorName.trim());
+      if (res.success && res.pin) {
+        setGeneratedTempPin(res.pin);
+        setVendorName("");
+        toast.success("Temporary PIN created.");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to create temporary PIN.");
+      }
+    });
+  };
+
+  const handleRevokeTempPin = (deviceId: string, pinId: string) => {
+    startTransition(async () => {
+      const res = await revokeTemporaryPinAction(deviceId, pinId);
+      if (res.success) {
+        toast.success("Temporary PIN revoked.");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Failed to revoke PIN.");
+      }
+    });
+  };
+
+  const handleToggleAccount = (userId: string, currentStatus: string) => {
+    startTransition(async () => {
+      const res = await toggleAccountStatus(userId, currentStatus);
+      if (res?.success) {
+        toast.success(res.message || "Account access updated.");
+        router.refresh();
+      } else {
+        toast.error(res?.error || "Failed to update account status.");
+      }
+    });
+  };
+
+  const getAccessBadge = (rights: AccessRights) => {
+    if (rights === "Access_Granted") {
+      return "bg-emerald-50 text-emerald-700 border border-emerald-200/70";
+    }
+    if (rights === "Grace_Period_Override") {
+      return "bg-amber-50 text-amber-700 border border-amber-200/70";
+    }
+    return "bg-rose-50 text-rose-700 border border-rose-200/70";
+  };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-6 lg:pb-10 font-sans">
-      <div className=" mx-auto space-y-6">
-        {/* PAGE HEADER & METRICS */}
-        {/* 1. Changed 'grid grid-cols-2' to 'flex flex-col md:flex-row' */}
-        <div className="flex flex-col md:flex-row  w-full items-start md:items-center justify-between gap-4 border-b border-zinc-200/60 pb-4">
-         
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        {/* HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-              Smartlock & Access Control
+            <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+              Access Control
             </h1>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Manage door lock permissions, active tenant PINs, and temporary visitor passes.
+            </p>
           </div>
-          {/* Right Side: Tabs */}
-          {/* 2. Added flex & justify-end so the tabs push to the right boundary */}
-          <div className="w-full md:w-auto flex md:justify-end">
+          <Link href="/admin/smartlocks">
+            <Button variant="outline" size="sm" className="h-8 text-xs">
+              Sync &amp; Manage Hardware
+            </Button>
+          </Link>
+        </div>
+
+        {/* KPI STRIP */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Total Door Locks</p>
+            <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+              {stats.totalUnits}
+            </p>
+          </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Online Hardware</p>
+            <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">
+              {stats.onlineUnits}
+            </p>
+          </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Active Tenant Access</p>
+            <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+              {stats.activeGrants}
+            </p>
+          </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Grace / Revoked / Offline</p>
+            <p className="text-xl font-semibold text-rose-700 tabular-nums mt-0.5">
+              {stats.graceOrRevoked + stats.offlineOrLow}
+            </p>
+          </div>
+        </div>
+
+        {/* TABS + FILTERS + TABLE */}
+        <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
             <Tabs
               value={perspective}
-              onValueChange={(val) => {
-                setPerspective(val as ViewPerspective);
-                setSearchQuery(""); // Reset search when switching views
+              onValueChange={(v) => {
+                setPerspective(v as "unit" | "tenant");
+                setSearchQuery("");
               }}
-              className="w-full md:w-auto inline-block"
             >
-              <TabsList className="h-10 bg-zinc-100/80 border border-zinc-200/60 p-1 rounded-lg w-full flex">
-                <TabsTrigger
-                  value="tenant"
-                  className="text-[13px] font-semibold data-[state=active]:bg-white  rounded-lg px-6 flex items-center justify-center gap-2 flex-1"
-                >
-                  <HugeiconsIcon icon={UserGroupIcon} size={15} /> View by
-                  Tenant
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+                <TabsTrigger value="unit" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm gap-1.5">
+                  <HugeiconsIcon icon={GridIcon} size={13} />
+                  By Unit ({initialUnits.length})
                 </TabsTrigger>
-                <TabsTrigger
-                  value="unit"
-                  className="text-[13px] font-semibold data-[state=active]:bg-white  rounded-lg px-6 flex items-center justify-center gap-2 flex-1"
-                >
-                  <HugeiconsIcon icon={GridIcon} size={15} /> View by Unit
+                <TabsTrigger value="tenant" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm gap-1.5">
+                  <HugeiconsIcon icon={UserGroupIcon} size={13} />
+                  By Tenant ({initialTenants.length})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-          </div>
-        </div>
 
-        {/* PERSPECTIVE SWITCHER */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <div className="relative flex-1 sm:w-64">
+                <HugeiconsIcon
+                  icon={Search01Icon}
+                  size={14}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                />
+                <Input
+                  placeholder={
+                    perspective === "unit"
+                      ? "Search lock, property, tenant..."
+                      : "Search tenant, property, PIN..."
+                  }
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+                />
+              </div>
 
-        {/* SHARED TOP FILTER CHROME */}
-        <div className="flex flex-col gap-5 w-full">
-          <section className="flex flex-col xl:flex-row items-center gap-4 bg-white p-2 border border-zinc-200/80 rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.01)] w-full">
-            <div className="relative flex-1 w-full">
-              <HugeiconsIcon
-                icon={Search01Icon}
-                size={16}
-                strokeWidth={2}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-              />
-              <Input
-                placeholder={
-                  perspective === "tenant"
-                    ? "Search by tenant name, key hash, or assigned room..."
-                    : "Search by property or unit number..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none font-medium placeholder:text-zinc-400"
-              />
-            </div>
-
-            <div className="h-5 w-px bg-zinc-200 hidden xl:block" />
-
-            <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full xl:w-auto px-2 pb-1 xl:pb-0">
-              <Select value={locationFilter} onValueChange={setLocationFilter}>
-                <SelectTrigger className="w-full md:w-[140px] h-8 border-0 bg-zinc-50/80 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                  <SelectValue placeholder="Location" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Areas</SelectItem>
-                  <SelectItem value="east_legon">East Legon</SelectItem>
-                  <SelectItem value="cantonments">Cantonments</SelectItem>
-                  <SelectItem value="airport_res">Airport Res.</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {perspective === "tenant" && (
-                <Select
-                  value={tenantStatusFilter}
-                  onValueChange={setTenantStatusFilter}
-                >
-                  <SelectTrigger className="w-full md:w-[145px] h-8 border-0 bg-zinc-50/80 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                    <SelectValue placeholder="Access Status" />
+              {perspective === "unit" ? (
+                <Select value={unitFilter} onValueChange={(v) => setUnitFilter(v as any)}>
+                  <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
+                    <SelectValue placeholder="All Units" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
-                    <SelectItem value="Access_Granted">Granted</SelectItem>
-                    <SelectItem value="Manually_Revoked">Revoked</SelectItem>
-                    <SelectItem value="Grace_Period_Override">
-                      Grace Override
-                    </SelectItem>
+                    <SelectItem value="all">All Units</SelectItem>
+                    <SelectItem value="occupied">Occupied</SelectItem>
+                    <SelectItem value="vacant">Vacant</SelectItem>
+                    <SelectItem value="offline">Offline</SelectItem>
+                    <SelectItem value="low_battery">Low Battery</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Select value={tenantFilter} onValueChange={(v) => setTenantFilter(v as any)}>
+                  <SelectTrigger className="w-full sm:w-[155px] h-8 text-xs bg-white border-zinc-200/80">
+                    <SelectValue placeholder="All Access" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Access</SelectItem>
+                    <SelectItem value="Access_Granted">Access Granted</SelectItem>
+                    <SelectItem value="Grace_Period_Override">Grace Period</SelectItem>
+                    <SelectItem value="Manually_Revoked">Revoked / Expired</SelectItem>
                   </SelectContent>
                 </Select>
               )}
-
-              <div className="h-5 w-px bg-zinc-200 hidden md:block mx-1" />
-
-              <div className="hidden md:flex items-center gap-2 pl-1 pr-2">
-                <span className="text-[18px] font-semibold tracking-tighter text-zinc-900 leading-none font-tabular-nums">
-                  {perspective === "tenant"
-                    ? filteredTenantData.length
-                    : filteredUnitData.length}
-                </span>
-                <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-tight">
-                  Records
-                  <br />
-                  Found
-                </span>
-              </div>
             </div>
-          </section>
-        </div>
+          </div>
 
-        {/* --- PERSPECTIVE 1: VIEW BY TENANT --- */}
-        {perspective === "tenant" && (
-          <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] animate-in fade-in duration-300">
+          {perspective === "unit" ? (
             <Table>
-              <TableHeader className="bg-zinc-50/50">
-                <TableRow className="border-zinc-200/80 hover:bg-transparent">
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[240px]">
-                    Tenant Profile
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                    Occupied Unit
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                    Access Status
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[150px]">
-                    Active PIN
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 text-right w-[160px]">
-                    Action
-                  </TableHead>
+              <TableHeader className="bg-zinc-50/60">
+                <TableRow className="border-zinc-200/70 hover:bg-transparent">
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Lock / Property</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Occupancy</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Hardware</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Door PIN</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTenantData.map((record) => (
+                {filteredUnits.map((unit) => (
                   <TableRow
-                    key={record.id}
-                    className="group border-zinc-200/60 hover:bg-zinc-50/80 transition-colors cursor-pointer"
-                    onClick={() => handleConfigureTenant(record)}
+                    key={unit.id}
+                    className="border-zinc-200/60 hover:bg-zinc-50/60 cursor-pointer"
+                    onClick={() => {
+                      setGeneratedTempPin(null);
+                      setSelectedUnit(unit);
+                    }}
                   >
                     <TableCell className="py-3 align-middle">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9 border border-zinc-200/60 shadow-sm">
-                          <AvatarImage src={record.user.profilePicture} />
-                          <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-xs">
-                            {record.user.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col">
-                          <span className="text-[13px] font-semibold text-zinc-900 leading-tight">
-                            {record.user.name}
-                          </span>
-                          <span className="text-[11px] font-mono text-zinc-500 mt-0.5 tracking-tight">
-                            {record.user.phone}
-                          </span>
-                        </div>
-                      </div>
+                      <p className="text-xs font-semibold text-zinc-900">{unit.lockName}</p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        {unit.propertyName} · {unit.location}
+                      </p>
                     </TableCell>
-                    <TableCell className="py-3 align-middle">
-                      <div className="flex flex-col">
-                        <span className="text-[13px] font-medium text-zinc-900 leading-tight">
-                          {record.unit.propertyName}
-                        </span>
-                        <span className="text-[11px] text-zinc-500 mt-0.5">
-                          {record.unit.unitNumber}
-                        </span>
-                      </div>
-                    </TableCell>
+
                     <TableCell className="py-3 align-middle">
                       <Badge
                         variant="outline"
-                        className={`px-2 py-0.5 border text-[10px] uppercase tracking-wider h-5 rounded-sm ${getAccessBadgeStyle(record.accessRights)}`}
+                        className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${
+                          unit.occupancy === "Occupied"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
+                            : "bg-zinc-100 text-zinc-600 border-zinc-200/80"
+                        }`}
                       >
-                        {record.accessRights.replace(/_/g, " ")}
+                        {unit.occupancy}
                       </Badge>
+                      {unit.tenantName && (
+                        <p className="text-[11px] text-zinc-500 mt-0.5">{unit.tenantName}</p>
+                      )}
                     </TableCell>
-                    <TableCell
-                      className="py-3 align-middle"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center gap-2 font-mono text-[14px] font-semibold text-zinc-800 tracking-[0.15em]">
-                        <span className="w-16 inline-block">
-                          {revealedTenantPins[record.id]
-                            ? record.assignedPin
-                            : "••••••"}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100/50 rounded-md shrink-0"
-                          onClick={(e) =>
-                            togglePinVisibility(record.id, "tenant", e)
-                          }
+
+                    <TableCell className="py-3 align-middle">
+                      <div className="flex items-center gap-3 text-xs">
+                        <span
+                          className={`inline-flex items-center gap-1 font-medium ${
+                            unit.connection === "Online" ? "text-emerald-700" : "text-rose-600"
+                          }`}
                         >
-                          {revealedTenantPins[record.id] ? (
-                            <HugeiconsIcon icon={ViewOffIcon} size={14} />
-                          ) : (
-                            <HugeiconsIcon icon={ViewIcon} size={14} />
-                          )}
+                          <HugeiconsIcon
+                            icon={unit.connection === "Online" ? Wifi01Icon : WifiDisconnected01Icon}
+                            size={13}
+                          />
+                          {unit.connection}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-zinc-600 tabular-nums">
+                          <HugeiconsIcon icon={BatteryFullIcon} size={13} className="text-zinc-400" />
+                          {unit.batteryLevel}%
+                        </span>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="py-3 align-middle">
+                      {unit.assignedPin ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <code className="text-xs font-mono bg-zinc-100 px-2 py-0.5 rounded text-zinc-800">
+                            {revealedPins[unit.id] ? unit.assignedPin : "••••••"}
+                          </code>
+                          <button
+                            onClick={(e) => togglePin(unit.id, e)}
+                            className="p-1 text-zinc-400 hover:text-zinc-800"
+                            title="Toggle PIN"
+                          >
+                            <HugeiconsIcon
+                              icon={revealedPins[unit.id] ? ViewOffIcon : ViewIcon}
+                              size={13}
+                            />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-zinc-400">Unassigned</span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1.5 justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={unit.connection !== "Online" || isPending}
+                          onClick={() => handleRemoteUnlock(unit.tuyaDeviceId)}
+                          className="h-7 px-2.5 text-[11px] font-medium"
+                        >
+                          Unlock
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setGeneratedTempPin(null);
+                            setSelectedUnit(unit);
+                          }}
+                          className="h-7 px-2.5 text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-white"
+                        >
+                          Inspect
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 align-middle text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-[11px] font-semibold border-zinc-200/60 text-zinc-700  rounded-lg group-hover:bg-black group-hover:text-white group-hover:border-zinc-900 transition-all duration-200"
-                      >
-                        Configure Access
-                      </Button>
-                    </TableCell>
                   </TableRow>
                 ))}
-                {filteredTenantData.length === 0 && (
+                {filteredUnits.length === 0 && (
                   <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="h-32 text-center text-zinc-500 text-sm"
-                    >
-                      No tenants match your filters.
+                    <TableCell colSpan={5} className="h-32 text-center text-xs text-zinc-500">
+                      No door locks match your filters.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-          </div>
-        )}
-
-        {/* --- PERSPECTIVE 2: VIEW BY UNIT --- */}
-        {perspective === "unit" && (
-          <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] animate-in fade-in duration-300">
+          ) : (
             <Table>
-              <TableHeader className="bg-zinc-50/50">
-                <TableRow className="border-zinc-200/80 hover:bg-transparent">
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[240px]">
-                    Property & Unit
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                    Occupancy
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                    Lock Status
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[150px]">
-                    Master PIN
-                  </TableHead>
-                  <TableHead className="font-medium text-zinc-500 text-xs h-10 text-right w-[160px]">
-                    Action
-                  </TableHead>
+              <TableHeader className="bg-zinc-50/60">
+                <TableRow className="border-zinc-200/70 hover:bg-transparent">
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Tenant</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Property</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Door PIN</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9">Access Status</TableHead>
+                  <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredUnitData.map((unit) => (
+                {filteredTenants.map((tenant) => (
                   <TableRow
-                    key={unit.id}
-                    className="group border-zinc-200/60 hover:bg-zinc-50/80 transition-colors cursor-pointer"
-                    onClick={() => handleConfigureUnit(unit)}
+                    key={tenant.id}
+                    className="border-zinc-200/60 hover:bg-zinc-50/60 cursor-pointer"
+                    onClick={() => setSelectedTenant(tenant)}
                   >
                     <TableCell className="py-3 align-middle">
                       <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg relative bg-zinc-100/50 border border-zinc-200/80 flex items-center justify-center text-zinc-500">
-                          <Image
-                            src={unit.listingDetails.image}
-                            alt={unit.listingDetails.title}
-                            fill
-                            className="object-cover rounded-lg"
-                          />
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[13px] font-semibold text-zinc-900 leading-tight">
-                            {unit.propertyName}
-                          </span>
-                          <span className="text-[11px] text-zinc-500 mt-0.5">
-                            {unit.unitNumber}
-                          </span>
+                        <Avatar className="h-8 w-8 border border-zinc-200/70">
+                          <AvatarImage src={tenant.user.profilePicture} />
+                          <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                            {tenant.user.name.charAt(0)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-zinc-900 truncate">
+                            {tenant.user.name}
+                          </p>
+                          <p className="text-[11px] text-zinc-500 truncate">
+                            {tenant.user.phone || tenant.user.email}
+                          </p>
                         </div>
                       </div>
                     </TableCell>
+
                     <TableCell className="py-3 align-middle">
-                      {unit.occupancy === "Occupied" ? (
-                        <div className="flex flex-col">
-                          <span className="text-[12px] font-medium text-zinc-900">
-                            Occupied
-                          </span>
-                          <span className="text-[11px] text-zinc-500">
-                            {unit.tenantName}
-                          </span>
+                      <p className="text-xs font-medium text-zinc-900">{tenant.unit.propertyName}</p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">{tenant.unit.location}</p>
+                    </TableCell>
+
+                    <TableCell className="py-3 align-middle">
+                      {tenant.assignedPin ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <code className="text-xs font-mono bg-zinc-100 px-2 py-0.5 rounded text-zinc-800">
+                            {revealedPins[tenant.id] ? tenant.assignedPin : "••••••"}
+                          </code>
+                          <button
+                            onClick={(e) => togglePin(tenant.id, e)}
+                            className="p-1 text-zinc-400 hover:text-zinc-800"
+                          >
+                            <HugeiconsIcon
+                              icon={revealedPins[tenant.id] ? ViewOffIcon : ViewIcon}
+                              size={13}
+                            />
+                          </button>
                         </div>
                       ) : (
-                        <Badge
-                          variant="outline"
-                          className="bg-zinc-100/50 text-zinc-600 border-zinc-200/60 text-[10px] uppercase tracking-wider h-5 rounded-md"
-                        >
-                          Vacant
-                        </Badge>
+                        <span className="text-xs text-zinc-400">No PIN</span>
                       )}
                     </TableCell>
+
                     <TableCell className="py-3 align-middle">
-                      <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-1.5">
-                          {unit.connection === "Online" ? (
-                            <HugeiconsIcon
-                              icon={Wifi01Icon}
-                              size={14}
-                              className="text-emerald-500"
-                            />
-                          ) : (
-                            <HugeiconsIcon
-                              icon={WifiDisconnected01Icon}
-                              size={14}
-                              className="text-zinc-500"
-                            />
-                          )}
-                          <span
-                            className={`text-[12px] font-medium ${unit.connection === "Online" ? "text-emerald-700" : "text-zinc-700"}`}
-                          >
-                            {unit.connection}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <HugeiconsIcon
-                            icon={BatteryFullIcon}
-                            size={14}
-                            className={getBatteryColor(unit.batteryLevel)}
-                          />
-                          <span
-                            className={`text-[12px] font-medium font-tabular-nums ${getBatteryColor(unit.batteryLevel)}`}
-                          >
-                            {unit.batteryLevel}%
-                          </span>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell
-                      className="py-3 align-middle"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center gap-2 font-mono text-[14px] font-semibold text-zinc-800 tracking-[0.15em]">
-                        <span className="w-16 inline-block">
-                          {revealedUnitPins[unit.id]
-                            ? unit.masterPin
-                            : "••••••"}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100/50 rounded-md shrink-0"
-                          onClick={(e) =>
-                            togglePinVisibility(unit.id, "unit", e)
-                          }
-                        >
-                          {revealedUnitPins[unit.id] ? (
-                            <HugeiconsIcon icon={ViewOffIcon} size={14} />
-                          ) : (
-                            <HugeiconsIcon icon={ViewIcon} size={14} />
-                          )}
-                        </Button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3 align-middle text-right">
-                      <Button
+                      <Badge
                         variant="outline"
-                        size="sm"
-                        className="h-8 text-[11px] font-semibold border-zinc-200/60 text-zinc-700  rounded-lg group-hover:bg-black group-hover:text-white group-hover:border-zinc-900 transition-all duration-200"
+                        className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getAccessBadge(
+                          tenant.accessRights
+                        )}`}
                       >
-                        Manage Lock
+                        {tenant.accessRights.replace(/_/g, " ")}
+                      </Badge>
+                    </TableCell>
+
+                    <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedTenant(tenant)}
+                        className="h-7 px-2.5 text-[11px] font-medium"
+                      >
+                        Manage
                       </Button>
                     </TableCell>
                   </TableRow>
                 ))}
-                {filteredUnitData.length === 0 && (
+                {filteredTenants.length === 0 && (
                   <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="h-32 text-center text-zinc-500 text-sm"
-                    >
-                      No units match your filters.
+                    <TableCell colSpan={5} className="h-32 text-center text-xs text-zinc-500">
+                      No tenant access records match your filters.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* --- SHEET 1: TENANT CONFIGURATION --- */}
-      <Dialog
-        open={!!selectedTenantAccess}
-        onOpenChange={(open) => !open && setSelectedTenantAccess(null)}
-      >
-        <DialogContent className="sm:max-w-xl md:max-w-2xl p-0 flex flex-col max-h-[85vh] overflow-hidden">
-          {selectedTenantAccess && (
+      {/* UNIT INSPECTOR SHEET */}
+      <Sheet open={!!selectedUnit} onOpenChange={(open) => !open && setSelectedUnit(null)}>
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans">
+          {selectedUnit && (
             <>
-              <div className="px-6 pt-10 pb-6 border-b border-zinc-200/80 bg-white">
-                <div className="flex items-center gap-4">
-                  <Avatar className="h-14 w-14 border border-zinc-200/80 shadow-sm ring-4 ring-zinc-50/50">
-                    <AvatarImage
-                      src={selectedTenantAccess.user.profilePicture}
-                    />
-                    <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-lg">
-                      {selectedTenantAccess.user.name.charAt(0)}
-                    </AvatarFallback>
-                  </Avatar>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1.5">
+                <div className="flex items-center justify-between pr-6">
+                  <SheetTitle className="text-base font-semibold text-zinc-900">
+                    {selectedUnit.lockName}
+                  </SheetTitle>
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] h-5 ${
+                      selectedUnit.connection === "Online"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-rose-50 text-rose-700 border-rose-200"
+                    }`}
+                  >
+                    {selectedUnit.connection}
+                  </Badge>
+                </div>
+                <SheetDescription className="text-xs text-zinc-500">
+                  {selectedUnit.propertyName} · ID: <span className="font-mono">{selectedUnit.tuyaDeviceId}</span>
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-white flex items-center justify-between">
                   <div>
-                    <h2 className="text-base font-semibold tracking-tight text-zinc-900 leading-tight">
-                      {selectedTenantAccess.user.name}
-                    </h2>
-                    <p className="text-[12px] font-mono text-zinc-500 mt-1">
-                      {selectedTenantAccess.user.phone}
+                    <p className="text-xs font-semibold text-zinc-900">Remote Door Control</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      Battery: {selectedUnit.batteryLevel}% · {selectedUnit.occupancy}
                     </p>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">
-                      {selectedTenantAccess.user.email}
-                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={selectedUnit.connection !== "Online" || isPending}
+                      onClick={() => handleRemoteUnlock(selectedUnit.tuyaDeviceId)}
+                      className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
+                    >
+                      <HugeiconsIcon icon={Key01Icon} size={13} className="mr-1.5" />
+                      Unlock Door
+                    </Button>
+                    {selectedUnit.activeLeaseId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={selectedUnit.connection !== "Online" || isPending}
+                        onClick={() =>
+                          handleResetPin(selectedUnit.tuyaDeviceId, selectedUnit.activeLeaseId!)
+                        }
+                        className="h-8 text-xs"
+                      >
+                        <HugeiconsIcon icon={Refresh01Icon} size={13} className="mr-1.5" />
+                        Reset PIN
+                      </Button>
+                    )}
                   </div>
                 </div>
-              </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                {/* --- ADDED: Property Context Card --- */}
-                <section className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] group relative">
-                  <Link
-                    href={`/admin/properties/${selectedTenantAccess.unit.listingDetails.id}`}
-                    className="absolute top-3 right-3 z-10 bg-white/90 backdrop-blur-sm p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    <HugeiconsIcon icon={LinkSquare01Icon} size={14} />
-                  </Link>
-                  <div className="h-32 w-full bg-zinc-100/50 relative">
-                    <img
-                      src={selectedTenantAccess.unit.listingDetails.image}
-                      alt={selectedTenantAccess.unit.listingDetails.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <div className="absolute bottom-3 left-3 text-white">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">
-                        {selectedTenantAccess.unit.propertyName} •{" "}
-                        {selectedTenantAccess.unit.unitNumber}
+                {/* ISSUE TEMP PIN */}
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-zinc-50/40 space-y-3">
+                  <p className="text-xs font-semibold text-zinc-900">Issue Temporary Pass</p>
+                  {generatedTempPin ? (
+                    <div className="p-4 bg-white border border-zinc-200 rounded-lg text-center space-y-1">
+                      <p className="text-[11px] text-zinc-500">Generated Access Code</p>
+                      <p className="font-mono text-2xl font-bold tracking-widest text-zinc-900">
+                        {generatedTempPin}
                       </p>
-                      <p className="text-[15px] font-semibold leading-tight mt-0.5">
-                        {selectedTenantAccess.unit.listingDetails.title}
-                      </p>
+                      <button
+                        onClick={() => setGeneratedTempPin(null)}
+                        className="text-xs text-zinc-500 underline mt-1"
+                      >
+                        Dismiss
+                      </button>
                     </div>
-                  </div>
-                  <div className="p-3 bg-zinc-50/50 flex items-center justify-between border-t border-zinc-200/60 text-[11px] font-medium text-zinc-600">
-                    <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={BedSingle01Icon} size={12} />{" "}
-                        {
-                          selectedTenantAccess.unit.listingDetails.features
-                            .bedrooms
-                        }{" "}
-                        Bed
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={Bathtub01Icon} size={12} />{" "}
-                        {
-                          selectedTenantAccess.unit.listingDetails.features
-                            .bathrooms
-                        }{" "}
-                        Bath
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={Maximize01Icon} size={12} />{" "}
-                        {
-                          selectedTenantAccess.unit.listingDetails.features
-                            .sizeSqm
-                        }{" "}
-                        sqm
-                      </span>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="bg-white border border-zinc-200/80 rounded-lg p-4 shadow-[0_1px_3px_rgba(0,0,0,0.01)] space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <h3 className="text-[12px] font-bold text-zinc-900 uppercase tracking-tight flex items-center gap-1.5">
-                        <HugeiconsIcon
-                          icon={FingerAccessIcon}
-                          size={14}
-                          className="text-zinc-400"
-                        />{" "}
-                        Live Lock Access
-                      </h3>
-                      <p className="text-[11px] text-zinc-400">
-                        Instantly toggle lock entry permissions.
-                      </p>
-                    </div>
-                    <Switch
-                      checked={sheetAccessStatus !== "Manually_Revoked"}
-                      onCheckedChange={(c) =>
-                        setSheetAccessStatus(
-                          c ? "Access_Granted" : "Manually_Revoked",
-                        )
-                      }
-                      className="data-[state=checked]:bg-emerald-600"
-                    />
-                  </div>
-                  {sheetAccessStatus === "Manually_Revoked" && (
-                    <div className="p-3 bg-zinc-50 border border-zinc-200/50 rounded-lg flex items-start gap-2.5 text-zinc-800 text-[11px] font-medium animate-in fade-in duration-200">
-                      <HugeiconsIcon
-                        icon={Alert01Icon}
-                        size={14}
-                        className="mt-0.5 shrink-0 text-zinc-600"
+                  ) : (
+                    <div className="grid grid-cols-12 gap-2">
+                      <Input
+                        placeholder="e.g. Cleaner"
+                        value={vendorName}
+                        onChange={(e) => setVendorName(e.target.value)}
+                        className="col-span-6 h-8 text-xs bg-white"
                       />
-                      <div>
-                        <span className="font-bold uppercase tracking-wider block mb-1">
-                          Manual Lockout Active
-                        </span>
-                        This overrides all lease states. The tenant's PIN is
-                        blocked on the hardware.
-                      </div>
+                      <Select
+                        value={String(vendorHours)}
+                        onValueChange={(v) => setVendorHours(Number(v))}
+                      >
+                        <SelectTrigger className="col-span-3 h-8 text-xs bg-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1">1h</SelectItem>
+                          <SelectItem value="2">2h</SelectItem>
+                          <SelectItem value="4">4h</SelectItem>
+                          <SelectItem value="24">24h</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        size="sm"
+                        disabled={selectedUnit.connection !== "Online" || isPending}
+                        onClick={() => handleGenerateTempPin(selectedUnit.tuyaDeviceId)}
+                        className="col-span-3 h-8 text-xs bg-zinc-900 text-white"
+                      >
+                        Create
+                      </Button>
                     </div>
                   )}
-                </section>
+                </div>
 
-                <section className="bg-white border border-zinc-200/80 rounded-lg p-4 shadow-[0_1px_3px_rgba(0,0,0,0.01)] space-y-4">
-                  <div className="space-y-0.5">
-                    <h3 className="text-[12px] font-bold text-zinc-900 uppercase tracking-tight flex items-center gap-1.5">
-                      <HugeiconsIcon
-                        icon={Key01Icon}
-                        size={14}
-                        className="text-zinc-400"
-                      />{" "}
-                      Smart Lock PIN
-                    </h3>
-                    <p className="text-[11px] text-zinc-400">
-                      Modify the tenant's primary entry code.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {isTenantPinEditing ? (
-                      <Input
-                        value={tenantPinInput}
-                        onChange={(e) =>
-                          setTenantPinInput(
-                            e.target.value.replace(/[^0-9]/g, "").slice(0, 6),
-                          )
-                        }
-                        className="font-mono text-base tracking-[0.2em] font-semibold h-9 text-center focus-visible:ring-zinc-900/20"
-                        maxLength={6}
-                        autoFocus
-                      />
-                    ) : (
-                      <div className="flex-1 bg-zinc-50 border border-zinc-200/60 text-center font-mono text-base tracking-[0.2em] font-bold text-zinc-800 h-9 flex items-center justify-center rounded-md">
-                        {tenantPinInput}
-                      </div>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9 px-3 border-zinc-200/60 text-zinc-700 shrink-0 font-medium text-xs transition-colors hover:bg-zinc-100/50"
-                      onClick={() => setIsTenantPinEditing(!isTenantPinEditing)}
-                    >
-                      {isTenantPinEditing ? (
-                        "Save PIN"
-                      ) : (
-                        <>
-                          <HugeiconsIcon
-                            icon={Refresh01Icon}
-                            size={12}
-                            className="mr-1.5"
-                          />{" "}
-                          Modify
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest pl-1">
-                    Access Authorization History
-                  </h3>
-                  <div className="bg-white border border-zinc-200/80 rounded-lg p-4 shadow-[0_1px_3px_rgba(0,0,0,0.01)] space-y-4">
-                    {selectedTenantAccess.logs.map((log) => (
-                      <div key={log.id} className="flex gap-3 text-[12px]">
-                        <div className="mt-0.5 shrink-0">
-                          {log.completed ? (
-                            <HugeiconsIcon
-                              icon={CheckmarkCircle01Icon}
-                              size={14}
-                              className="text-emerald-600"
-                            />
-                          ) : (
-                            <HugeiconsIcon
-                              icon={Clock01Icon}
-                              size={14}
-                              className="text-zinc-300"
-                            />
-                          )}
+                {/* ACTIVE TEMP PINS */}
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-zinc-900">Active Temporary PINs</p>
+                  {selectedUnit.activeTempPins.length > 0 ? (
+                    selectedUnit.activeTempPins.map((pin) => (
+                      <div
+                        key={pin.pinId}
+                        className="flex items-center justify-between p-3 rounded-lg border border-zinc-200/80 bg-white text-xs"
+                      >
+                        <div>
+                          <p className="font-medium text-zinc-900">{pin.name}</p>
+                          <p className="text-[11px] text-zinc-500 inline-flex items-center gap-1 mt-0.5">
+                            <HugeiconsIcon icon={Clock01Icon} size={11} />
+                            Expires {new Date(pin.expiresAt).toLocaleString()}
+                          </p>
                         </div>
-                        <div className="space-y-0.5">
-                          <p
-                            className={`font-semibold ${log.completed ? "text-zinc-800" : "text-zinc-400"}`}
+                        <div className="flex items-center gap-2.5">
+                          <code className="bg-zinc-100 px-2 py-0.5 rounded font-mono text-zinc-700">
+                            {pin.pinMasked}
+                          </code>
+                          <button
+                            onClick={() =>
+                              handleRevokeTempPin(selectedUnit.tuyaDeviceId, pin.pinId)
+                            }
+                            disabled={isPending}
+                            className="text-rose-600 hover:underline font-medium"
                           >
-                            {log.event}
-                          </p>
-                          <p className="text-[11px] text-zinc-400 font-medium font-tabular-nums">
-                            {log.timestamp}
-                          </p>
+                            Revoke
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
-
-              <div className="p-4 bg-white border-t border-zinc-200/80 shadow-[0_-8px_20px_rgba(0,0,0,0.02)] z-20">
-                <Button
-                  className="w-full h-10 bg-black text-white hover:bg-zinc-800 text-[13px] font-semibold shadow-sm transition-all rounded-lg"
-                  onClick={() => setSelectedTenantAccess(null)}
-                >
-                  Apply Configuration Changes
-                </Button>
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* --- SHEET 2: UNIT CONFIGURATION --- */}
-      <Dialog
-        open={!!selectedUnitAccess}
-        onOpenChange={(open) => !open && setSelectedUnitAccess(null)}
-      >
-        <DialogContent className="sm:max-w-xl md:max-w-2xl p-0 flex flex-col max-h-[85vh] overflow-hidden">
-          {selectedUnitAccess && (
-            <>
-              <div className="px-6 pt-10 pb-6 border-b border-zinc-200/80 bg-white">
-                <div className="flex items-center gap-4">
-                  <div className="h-14 w-14 rounded-lg bg-zinc-100/50 border border-zinc-200/80 flex items-center justify-center text-zinc-600 shadow-sm">
-                    <HugeiconsIcon icon={Door01Icon} size={24} />
-                  </div>
-                  <div>
-                    <Badge
-                      variant="outline"
-                      className="bg-zinc-50 mb-1 border-zinc-200/60 text-zinc-600 text-[10px] uppercase tracking-wider"
-                    >
-                      {selectedUnitAccess.occupancy}
-                    </Badge>
-                    <h2 className="text-lg font-semibold tracking-tight text-zinc-900 leading-tight">
-                      {selectedUnitAccess.propertyName}
-                    </h2>
-                    <p className="text-[13px] font-medium text-zinc-500 mt-0.5">
-                      {selectedUnitAccess.unitNumber}
+                    ))
+                  ) : (
+                    <p className="text-xs text-zinc-500 py-6 text-center border border-dashed border-zinc-200 rounded-lg">
+                      No active temporary passes.
                     </p>
-                  </div>
+                  )}
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                {/* --- ADDED: Property Context Card --- */}
-                <section className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] group relative">
-                  <Link
-                    href={`/admin/properties/${selectedUnitAccess.listingDetails.id}`}
-                    className="absolute top-3 right-3 z-10 bg-white/90 backdrop-blur-sm p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    <HugeiconsIcon icon={LinkSquare01Icon} size={14} />
-                  </Link>
-                  <div className="h-32 w-full bg-zinc-100/50 relative">
-                    <img
-                      src={selectedUnitAccess.listingDetails.image}
-                      alt={selectedUnitAccess.listingDetails.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <div className="absolute bottom-3 left-3 text-white">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">
-                        {selectedUnitAccess.propertyName} •{" "}
-                        {selectedUnitAccess.unitNumber}
-                      </p>
-                      <p className="text-[15px] font-semibold leading-tight mt-0.5">
-                        {selectedUnitAccess.listingDetails.title}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="p-3 bg-zinc-50/50 flex items-center justify-between border-t border-zinc-200/60 text-[11px] font-medium text-zinc-600">
-                    <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={BedSingle01Icon} size={12} />{" "}
-                        {selectedUnitAccess.listingDetails.features.bedrooms}{" "}
-                        Bed
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={Bathtub01Icon} size={12} />{" "}
-                        {selectedUnitAccess.listingDetails.features.bathrooms}{" "}
-                        Bath
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <HugeiconsIcon icon={Maximize01Icon} size={12} />{" "}
-                        {selectedUnitAccess.listingDetails.features.sizeSqm} sqm
-                      </span>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Hardware Telemetry */}
-                <section className="bg-white border border-zinc-200/80 rounded-lg p-4 shadow-[0_1px_3px_rgba(0,0,0,0.01)] flex divide-x divide-zinc-100">
-                  <div className="flex-1 px-2 text-center space-y-1">
-                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-                      Network
-                    </p>
-                    <div className="flex items-center justify-center gap-1.5">
-                      {selectedUnitAccess.connection === "Online" ? (
-                        <HugeiconsIcon
-                          icon={Wifi01Icon}
-                          size={16}
-                          className="text-emerald-500"
-                        />
-                      ) : (
-                        <HugeiconsIcon
-                          icon={WifiDisconnected01Icon}
-                          size={16}
-                          className="text-zinc-500"
-                        />
-                      )}
-                      <span
-                        className={`text-[13px] font-semibold ${selectedUnitAccess.connection === "Online" ? "text-emerald-700" : "text-zinc-700"}`}
-                      >
-                        {selectedUnitAccess.connection}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex-1 px-2 text-center space-y-1">
-                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-                      Battery
-                    </p>
-                    <div className="flex items-center justify-center gap-1.5">
-                      <HugeiconsIcon
-                        icon={BatteryFullIcon}
-                        size={16}
-                        className={getBatteryColor(
-                          selectedUnitAccess.batteryLevel,
-                        )}
-                      />
-                      <span
-                        className={`text-[13px] font-semibold font-tabular-nums ${getBatteryColor(selectedUnitAccess.batteryLevel)}`}
-                      >
-                        {selectedUnitAccess.batteryLevel}%
-                      </span>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Vacant Unit Temporary Access */}
-                {selectedUnitAccess.occupancy === "Vacant" && (
-                  <section className="bg-white border border-zinc-200/80 rounded-lg p-5 shadow-[0_1px_3px_rgba(0,0,0,0.01)] space-y-4">
-                    <div className="space-y-0.5">
-                      <h3 className="text-[13px] font-bold text-zinc-900 tracking-tight">
-                        Temporary Access Code
-                      </h3>
-                      <p className="text-[12px] text-zinc-500">
-                        Generate a 24-hour PIN for cleaning crews, maintenance,
-                        or prospective viewings.
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      className="w-full h-10 text-[12px] font-semibold border-zinc-200/60 hover:bg-zinc-50 text-zinc-800"
-                    >
-                      Generate 24h Vendor PIN
+              {selectedUnit.listingSlug && (
+                <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex justify-end">
+                  <Link href={`/admin/properties/${selectedUnit.listingSlug}`} target="_blank">
+                    <Button variant="outline" size="sm" className="h-8 text-xs">
+                      View Property <HugeiconsIcon icon={LinkSquare01Icon} size={12} className="ml-1.5" />
                     </Button>
-                  </section>
+                  </Link>
+                </div>
+              )}
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* TENANT ACCESS INSPECTOR SHEET */}
+      <Sheet open={!!selectedTenant} onOpenChange={(open) => !open && setSelectedTenant(null)}>
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans">
+          {selectedTenant && (
+            <>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1.5">
+                <div className="flex items-center justify-between pr-6">
+                  <SheetTitle className="text-base font-semibold text-zinc-900">
+                    {selectedTenant.user.name}
+                  </SheetTitle>
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] h-5 ${getAccessBadge(selectedTenant.accessRights)}`}
+                  >
+                    {selectedTenant.accessRights.replace(/_/g, " ")}
+                  </Badge>
+                </div>
+                <SheetDescription className="text-xs text-zinc-500">
+                  {selectedTenant.unit.propertyName} · {selectedTenant.user.email}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-white space-y-3 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Door PIN</span>
+                    <span className="font-mono font-semibold tracking-widest text-zinc-900">
+                      {selectedTenant.assignedPin || "N/A"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Lease Status</span>
+                    <span className="font-medium text-zinc-900">{selectedTenant.leaseStatus}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Account Status</span>
+                    <span className="font-medium text-zinc-900">{selectedTenant.user.accountStatus}</span>
+                  </div>
+                </div>
+
+                {selectedTenant.tuyaDeviceId && (
+                  <div className="p-4 rounded-lg border border-zinc-200/80 bg-zinc-50/40 flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      disabled={!selectedTenant.lockOnline || isPending}
+                      onClick={() => handleRemoteUnlock(selectedTenant.tuyaDeviceId!)}
+                      className="h-8 text-xs bg-zinc-900 text-white"
+                    >
+                      Unlock Door
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!selectedTenant.lockOnline || isPending}
+                      onClick={() =>
+                        handleResetPin(selectedTenant.tuyaDeviceId!, selectedTenant.id)
+                      }
+                      className="h-8 text-xs"
+                    >
+                      Reset Door PIN
+                    </Button>
+                  </div>
                 )}
 
-                {/* Device Actions */}
-                <section className="space-y-3">
-                  <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest pl-1">
-                    Hardware Commands
-                  </h3>
-                  <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.01)] divide-y divide-zinc-100">
-                    <button className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-zinc-50 transition-colors">
-                      <div className="flex items-center gap-3 text-zinc-700">
-                        <HugeiconsIcon icon={Refresh01Icon} size={16} />
-                        <span className="text-[13px] font-medium">
-                          Restart Smart Lock
-                        </span>
-                      </div>
-                    </button>
-                    <button className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-zinc-50 transition-colors">
-                      <div className="flex items-center gap-3 text-zinc-700">
-                        <HugeiconsIcon icon={Settings01Icon} size={16} />
-                        <span className="text-[13px] font-medium">
-                          Force Firmware Sync
-                        </span>
-                      </div>
-                    </button>
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-white flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-zinc-900">Portal Account Access</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      Suspend or restore tenant portal permissions.
+                    </p>
                   </div>
-                </section>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending}
+                    onClick={() =>
+                      handleToggleAccount(selectedTenant.userId, selectedTenant.user.accountStatus)
+                    }
+                    className={`h-8 text-xs ${
+                      selectedTenant.user.accountStatus === "Active"
+                        ? "text-rose-600 border-rose-200 hover:bg-rose-50"
+                        : ""
+                    }`}
+                  >
+                    {selectedTenant.user.accountStatus === "Active" ? "Suspend" : "Restore"}
+                  </Button>
+                </div>
               </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
