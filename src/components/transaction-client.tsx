@@ -8,7 +8,6 @@ import { confirmManualRenewalAction } from "@/actions/admin/tenant.action";
 import {
   MoreHorizontalIcon,
   Search01Icon,
-  FilterIcon,
   ArrowUpRight01Icon,
   UniversityIcon,
   SmartPhone01Icon,
@@ -48,13 +47,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import TransactionReceipt from "./transaction-reciept";
 import { formatCurrency } from "./transactions-client";
 
-// IMPORT YOUR RECEIPT COMPONENT HERE
-
-// --- TYPES ---
 export interface TransactionRecord {
   id: string;
   reference: string;
@@ -82,75 +84,60 @@ export interface TransactionRecord {
   };
 }
 
-// --- UTILS ---
+type TxTab = "all" | "success" | "pending" | "refunds" | "failed";
 
 const formatDate = (dateString: string) => {
   const d = new Date(dateString);
-  return `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })}, ${d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`;
 };
 
-// REFINED INDUSTRY-STANDARD MONOCHROMATIC BADGES
 const getPurposeBadge = (purpose: string) => {
   const styles: Record<string, string> = {
-    Booking_Deposit: "text-zinc-700 bg-zinc-100/50 ring-1 ring-zinc-200/80",
-    Upfront_Rent: "text-zinc-900 bg-zinc-100/50 ring-1 ring-zinc-300/80",
-    Rent_Balance: "text-zinc-700 bg-zinc-100/50 ring-1 ring-zinc-200/80",
-    Monthly_Renewal: "text-zinc-600 bg-zinc-50 ring-1 ring-zinc-200/60",
-    Purchase: "text-zinc-900 bg-zinc-100/50 ring-1 ring-zinc-300/80",
+    Booking_Deposit: "text-zinc-700 bg-zinc-100 border border-zinc-200/80",
+    Upfront_Rent: "text-zinc-900 bg-zinc-100 border border-zinc-300/80",
+    Rent_Balance: "text-zinc-700 bg-zinc-100 border border-zinc-200/80",
+    Lease_Renewal: "text-blue-700 bg-blue-50 border border-blue-200/70",
+    Monthly_Renewal: "text-blue-700 bg-blue-50 border border-blue-200/70",
+    Purchase: "text-zinc-900 bg-zinc-100 border border-zinc-300/80",
   };
-  return styles[purpose] || "text-zinc-600 bg-zinc-50 ring-1 ring-zinc-200/60";
+  return styles[purpose] || "text-zinc-600 bg-zinc-50 border border-zinc-200/70";
 };
 
 const getStatusBadge = (status: string) => {
   switch (status) {
     case "Success":
-      return "text-emerald-700 ring-1 ring-emerald-200/50 bg-emerald-50";
+      return "text-emerald-700 border border-emerald-200/70 bg-emerald-50";
     case "Pending":
-      return "text-zinc-700 ring-1 ring-zinc-300/50 bg-zinc-50";
+      return "text-amber-700 border border-amber-200/70 bg-amber-50";
+    case "Refund_Pending":
+      return "text-orange-700 border border-orange-200/70 bg-orange-50";
+    case "Refunded":
+      return "text-zinc-700 border border-zinc-200/80 bg-zinc-100";
     case "Failed":
     case "Abandoned":
-      return "text-zinc-500 ring-1 ring-zinc-200/60 bg-zinc-50 line-through decoration-zinc-300";
-    case "Refunded":
-      return "text-zinc-700 ring-1 ring-zinc-200/50 bg-zinc-50";
+      return "text-rose-700 border border-rose-200/70 bg-rose-50";
     default:
-      return "text-zinc-600 ring-1 ring-zinc-200/60 bg-zinc-50";
+      return "text-zinc-600 border border-zinc-200/70 bg-zinc-50";
   }
 };
 
 const getChannelIcon = (channel: string) => {
   switch (channel) {
     case "card":
-      return (
-        <HugeiconsIcon
-          icon={CreditCardIcon}
-          size={12}
-          className="text-zinc-400"
-        />
-      );
+      return <HugeiconsIcon icon={CreditCardIcon} size={13} className="text-zinc-400" />;
     case "mobile_money":
-      return (
-        <HugeiconsIcon
-          icon={SmartPhone01Icon}
-          size={12}
-          className="text-zinc-400"
-        />
-      );
+      return <HugeiconsIcon icon={SmartPhone01Icon} size={13} className="text-zinc-400" />;
     case "bank":
-      return (
-        <HugeiconsIcon
-          icon={UniversityIcon}
-          size={12}
-          className="text-zinc-400"
-        />
-      );
+      return <HugeiconsIcon icon={UniversityIcon} size={13} className="text-zinc-400" />;
     default:
-      return (
-        <HugeiconsIcon icon={Clock01Icon} size={12} className="text-zinc-400" />
-      );
+      return <HugeiconsIcon icon={Clock01Icon} size={13} className="text-zinc-400" />;
   }
 };
 
-// --- MAIN CLIENT COMPONENT ---
 export default function TransactionsClient({
   initialTransactions,
 }: {
@@ -158,62 +145,68 @@ export default function TransactionsClient({
 }) {
   const router = useRouter();
   const [isConfirmingRenewal, startRenewalTransition] = useTransition();
-  const [activeTab, setActiveTab] = useState<"all" | "success" | "pending">(
-    "all",
-  );
+  const [activeTab, setActiveTab] = useState<TxTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [channelFilter, setChannelFilter] = useState("all");
   const [purposeFilter, setPurposeFilter] = useState("all");
 
   const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
-  const [isViewingReceipt, setIsViewingReceipt] = useState(false); // NEW STATE FOR RECEIPT VIEWER
+  const [isViewingReceipt, setIsViewingReceipt] = useState(false);
 
-  // Derived Data based on filters
+  const stats = useMemo(() => {
+    const clearedVolume = initialTransactions
+      .filter((t) => t.status === "Success")
+      .reduce((acc, t) => acc + (t.amount || 0), 0);
+    const pendingCount = initialTransactions.filter((t) => t.status === "Pending").length;
+    const refundPendingCount = initialTransactions.filter(
+      (t) => t.status === "Refund_Pending" || t.status === "Refunded"
+    ).length;
+    const failedCount = initialTransactions.filter(
+      (t) => t.status === "Failed" || t.status === "Abandoned"
+    ).length;
+    const successCount = initialTransactions.filter((t) => t.status === "Success").length;
+
+    return {
+      clearedVolume,
+      pendingCount,
+      refundPendingCount,
+      failedCount,
+      successCount,
+      allCount: initialTransactions.length,
+    };
+  }, [initialTransactions]);
+
   const filteredData = useMemo(() => {
     return initialTransactions.filter((tx) => {
-      // Tab Filter
       if (activeTab === "success" && tx.status !== "Success") return false;
       if (activeTab === "pending" && tx.status !== "Pending") return false;
-
-      // Dropdown Filters
-      if (channelFilter !== "all" && tx.channel !== channelFilter) return false;
-      if (purposeFilter !== "all" && tx.paymentPurpose !== purposeFilter)
+      if (
+        activeTab === "refunds" &&
+        !["Refund_Pending", "Refunded"].includes(tx.status)
+      )
+        return false;
+      if (activeTab === "failed" && !["Failed", "Abandoned"].includes(tx.status))
         return false;
 
-      // Search Filter
+      if (channelFilter !== "all" && tx.channel !== channelFilter) return false;
+      if (purposeFilter !== "all" && tx.paymentPurpose !== purposeFilter) return false;
+
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         return (
           tx.reference.toLowerCase().includes(query) ||
           tx.user.name.toLowerCase().includes(query) ||
+          tx.user.email.toLowerCase().includes(query) ||
           tx.listing.title.toLowerCase().includes(query)
         );
       }
       return true;
     });
-  }, [
-    initialTransactions,
-    activeTab,
-    searchQuery,
-    channelFilter,
-    purposeFilter,
-  ]);
+  }, [initialTransactions, activeTab, searchQuery, channelFilter, purposeFilter]);
 
-  const pendingCount = initialTransactions.filter(
-    (t) => t.status === "Pending",
-  ).length;
+  const uniqueChannels = Array.from(new Set(initialTransactions.map((t) => t.channel)));
+  const uniquePurposes = Array.from(new Set(initialTransactions.map((t) => t.paymentPurpose)));
 
-  // Extract unique dynamic options for filters
-  const uniqueChannels = Array.from(
-    new Set(initialTransactions.map((t) => t.channel)),
-  );
-  const uniquePurposes = Array.from(
-    new Set(initialTransactions.map((t) => t.paymentPurpose)),
-  );
-
-  // =====================================================================
-  // INVOCATION OF THE ISOLATED RECEIPT COMPONENT
-  // =====================================================================
   if (isViewingReceipt && selectedTx) {
     return (
       <TransactionReceipt
@@ -224,260 +217,283 @@ export default function TransactionsClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-6 lg:pb-10 font-sans">
-      <div className="max-w-[1400px] mx-auto space-y-6">
-        {/* PAGE HEADER & TABS */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200/60 pb-4">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        {/* HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
           <div>
-            <h1 className="text-2xl font-black text-zinc-900 tracking-tight uppercase">
+            <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
               Transactions
             </h1>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Track rent payments, confirm manual renewals, and monitor pending refunds.
+            </p>
           </div>
-
-          <Tabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val as any)}
-            className="w-full md:w-auto"
-          >
-            <TabsList className="h-9 bg-zinc-100/50 border border-zinc-200/60 p-0.5 rounded-lg">
-              <TabsTrigger
-                value="all"
-                className="text-[13px] font-medium data-[state=active]:bg-white  rounded-md px-4"
-              >
-                All
-              </TabsTrigger>
-              <TabsTrigger
-                value="success"
-                className="text-[13px] font-medium data-[state=active]:bg-white  rounded-md px-4"
-              >
-                Successful
-              </TabsTrigger>
-              <TabsTrigger
-                value="pending"
-                className="text-[13px] font-medium data-[state=active]:bg-white  rounded-md px-4"
-              >
-                Pending
-                {pendingCount > 0 && (
-                  <span className="ml-2 inline-flex items-center justify-center bg-zinc-200/80 text-[10px] font-bold h-4 w-4 rounded-full text-zinc-700">
-                    {pendingCount}
-                  </span>
-                )}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {stats.pendingCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab("pending")}
+              className="h-8 text-xs font-medium border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 self-start sm:self-auto"
+            >
+              {stats.pendingCount} Pending Review
+            </Button>
+          )}
         </div>
 
-        {/* INLINE FILTER CHROME */}
-        <section className="flex flex-col xl:flex-row items-center gap-4 bg-white p-1.5 border border-zinc-200/60 rounded-lg w-full">
-          <div className="relative flex-1 w-full">
-            <HugeiconsIcon
-              icon={Search01Icon}
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-            />
-            <Input
-              placeholder="Search by Reference ID, Tenant, or Property..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none placeholder:text-zinc-400"
-            />
+        {/* KPI STRIP */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Cleared Volume</p>
+            <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+              {formatCurrency(stats.clearedVolume, "GHS")}
+            </p>
           </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Pending Review</p>
+            <p className="text-xl font-semibold text-amber-700 tabular-nums mt-0.5">
+              {stats.pendingCount}
+            </p>
+          </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Refunds</p>
+            <p className="text-xl font-semibold text-orange-700 tabular-nums mt-0.5">
+              {stats.refundPendingCount}
+            </p>
+          </div>
+          <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+            <p className="text-[11px] font-medium text-zinc-500">Total Records</p>
+            <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+              {stats.allCount}
+            </p>
+          </div>
+        </div>
 
-          <div className="h-4 w-px bg-zinc-200 hidden xl:block" />
+        {/* TABS + FILTERS + TABLE */}
+        <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TxTab)}>
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+                <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                  All ({stats.allCount})
+                </TabsTrigger>
+                <TabsTrigger value="success" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                  Cleared ({stats.successCount})
+                </TabsTrigger>
+                <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                  Pending ({stats.pendingCount})
+                </TabsTrigger>
+                <TabsTrigger value="refunds" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                  Refunds ({stats.refundPendingCount})
+                </TabsTrigger>
+                <TabsTrigger value="failed" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                  Failed ({stats.failedCount})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full xl:w-auto px-2 pb-1 xl:pb-0">
-            <Select value={channelFilter} onValueChange={setChannelFilter}>
-              <SelectTrigger className="w-full md:w-[130px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                <SelectValue placeholder="Channel" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Channels</SelectItem>
-                {uniqueChannels.map((channel) => (
-                  <SelectItem key={channel} value={channel}>
-                    {channel.replace("_", " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <div className="relative flex-1 sm:w-60">
+                <HugeiconsIcon
+                  icon={Search01Icon}
+                  size={14}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                />
+                <Input
+                  placeholder="Search reference, tenant, property..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+                />
+              </div>
 
-            <Select value={purposeFilter} onValueChange={setPurposeFilter}>
-              <SelectTrigger className="w-full md:w-[150px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                <SelectValue placeholder="Purpose" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Purposes</SelectItem>
-                {uniquePurposes.map((purpose) => (
-                  <SelectItem key={purpose} value={purpose}>
-                    {purpose.replace("_", " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <Select value={channelFilter} onValueChange={setChannelFilter}>
+                <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80 capitalize">
+                  <SelectValue placeholder="All Channels" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Channels</SelectItem>
+                  {uniqueChannels.map((ch) => (
+                    <SelectItem key={ch} value={ch} className="capitalize">
+                      {ch.replace(/_/g, " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
+              <Select value={purposeFilter} onValueChange={setPurposeFilter}>
+                <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
+                  <SelectValue placeholder="All Purposes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Purposes</SelectItem>
+                  {uniquePurposes.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {p.replace(/_/g, " ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <div className="hidden md:flex items-center gap-2 pl-1 pr-2">
-              <span className="text-[18px] font-semibold tracking-tighter text-zinc-900 leading-none font-tabular-nums">
-                {filteredData.length}
-              </span>
-              <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-tight">
-                Records
-              </span>
+              {(searchQuery || channelFilter !== "all" || purposeFilter !== "all") && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setChannelFilter("all");
+                    setPurposeFilter("all");
+                  }}
+                  className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
+                >
+                  Reset
+                </Button>
+              )}
             </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setSearchQuery("");
-                setChannelFilter("all");
-                setPurposeFilter("all");
-              }}
-              className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 shrink-0 ml-auto md:ml-0 rounded-md"
-            >
-              <HugeiconsIcon icon={FilterIcon} size={14} />
-            </Button>
           </div>
-        </section>
 
-        {/* DATA TABLE */}
-        <div className="bg-white border border-zinc-200/60 rounded-lg overflow-hidden">
           <Table>
-            <TableHeader className="bg-zinc-50/30">
-              <TableRow className="border-zinc-200/60 hover:bg-transparent">
-                <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[180px]">
-                  ID & Date
-                </TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                  Client / Tenant
-                </TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                  Allocation
-                </TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                  Channel
-                </TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10 ">
-                  Value
-                </TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[140px] ">
-                  Status
-                </TableHead>
-                <TableHead className="w-[50px]"></TableHead>
+            <TableHeader className="bg-zinc-50/60">
+              <TableRow className="border-zinc-200/70 hover:bg-transparent">
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Reference</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Client</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Purpose</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Channel</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Amount</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredData.map((tx) => (
                 <TableRow
                   key={tx.id}
-                  className="group border-zinc-200/60 hover:bg-zinc-50/50 transition-colors"
+                  className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
+                  onClick={() => setSelectedTx(tx)}
                 >
-                  {/* Col 1: ID & Date */}
                   <TableCell className="py-3 align-middle">
-                    <div className="flex flex-col">
-                      <span className="text-[13px] font-mono font-medium text-zinc-900 truncate max-w-[150px]">
-                        {tx.reference}
-                      </span>
-                      <span className="text-[11px] text-zinc-500 mt-0.5">
-                        {new Date(tx.createdAt).toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                        })}
-                      </span>
-                    </div>
+                    <p className="text-xs font-mono font-medium text-zinc-900">{tx.reference}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{formatDate(tx.createdAt)}</p>
                   </TableCell>
 
-                  {/* Col 2: Client */}
                   <TableCell className="py-3 align-middle">
                     <div className="flex items-center gap-2.5">
-                      <Avatar className="h-7 w-7 border border-zinc-200/60">
+                      <Avatar className="h-7 w-7 border border-zinc-200/70 shrink-0">
                         <AvatarImage src={tx.user.profilePicture} />
-                        <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-[10px] font-medium">
+                        <AvatarFallback className="bg-zinc-100 text-zinc-700 text-[10px] font-medium">
                           {tx.user.name.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="text-[13px] font-medium text-zinc-900 truncate max-w-[150px]">
-                        {tx.user.name}
-                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-zinc-900 truncate max-w-[160px]">
+                          {tx.user.name}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 truncate max-w-[160px]">
+                          {tx.listing.title}
+                        </p>
+                      </div>
                     </div>
                   </TableCell>
 
-                  {/* Col 3: Allocation */}
                   <TableCell className="py-3 align-middle">
                     <span
-                      className={`px-2 py-0.5 rounded-sm shadow-none text-[11px] font-medium tracking-wide whitespace-nowrap ${getPurposeBadge(tx.paymentPurpose)}`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium whitespace-nowrap ${getPurposeBadge(
+                        tx.paymentPurpose
+                      )}`}
                     >
-                      {tx.paymentPurpose.replace("_", " ")}
+                      {tx.paymentPurpose.replace(/_/g, " ")}
                     </span>
                   </TableCell>
 
-                  {/* Col 4: Channel */}
                   <TableCell className="py-3 align-middle">
-                    <div className="flex items-center text-[12px] font-medium text-zinc-600 gap-1.5 capitalize">
+                    <div className="inline-flex items-center gap-1.5 text-xs text-zinc-600 capitalize">
                       {getChannelIcon(tx.channel)}
-                      {tx.channel.replace("_", " ")}
+                      <span>{tx.channel.replace(/_/g, " ")}</span>
                     </div>
                   </TableCell>
 
-                  {/* Col 5: Value */}
-                  <TableCell className="py-3 align-middle ">
-                    <span className="text-[14px] font-semibold text-zinc-900 font-tabular-nums tracking-tight">
-                      {formatCurrency(tx.amount, tx.currency).replace("GH", "")}
+                  <TableCell className="py-3 align-middle">
+                    <span className="text-xs font-semibold text-zinc-900 tabular-nums">
+                      {formatCurrency(tx.amount, tx.currency)}
                     </span>
                   </TableCell>
 
-                  {/* Col 6: Status */}
-                  <TableCell className="py-3 align-middle ">
+                  <TableCell className="py-3 align-middle">
                     <Badge
                       variant="outline"
-                      className={`px-2 py-0 border-0 rounded-sm text-[10px] uppercase tracking-wider font-bold h-5 ${getStatusBadge(tx.status)}`}
+                      className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                        tx.status
+                      )}`}
                     >
-                      {tx.status}
+                      {tx.status.replace(/_/g, " ")}
                     </Badge>
                   </TableCell>
-                  
-                  {/* Col 7: Actions */}
-                  <TableCell className="py-3 align-middle text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-zinc-500 hover:text-zinc-900">
-                          <HugeiconsIcon icon={MoreHorizontalIcon} size={16} />
+
+                  <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex items-center gap-1.5 justify-end">
+                      {tx.status === "Pending" && tx.paymentPurpose === "Lease_Renewal" ? (
+                        <Button
+                          size="sm"
+                          disabled={isConfirmingRenewal}
+                          onClick={() => {
+                            startRenewalTransition(async () => {
+                              const res = await confirmManualRenewalAction(tx.id);
+                              if (res.success) {
+                                toast.success(res.message || "Lease renewal confirmed.");
+                                router.refresh();
+                              } else {
+                                toast.error(res.error || "Failed to confirm renewal.");
+                              }
+                            });
+                          }}
+                          className="h-7 px-2.5 text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-white rounded-md"
+                        >
+                          Confirm Renewal
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setSelectedTx(tx)}>
-                          View Details
-                        </DropdownMenuItem>
-                        {tx.status === "Pending" && tx.paymentPurpose === "Lease_Renewal" && (
-                          <DropdownMenuItem
-                            disabled={isConfirmingRenewal}
-                            onClick={() => {
-                              startRenewalTransition(async () => {
-                                const res = await confirmManualRenewalAction(tx.id);
-                                if (res.success) {
-                                  toast.success(res.message || "Lease renewal confirmed.");
-                                  router.refresh();
-                                } else {
-                                  toast.error(res.error || "Failed to confirm renewal.");
-                                }
-                              });
-                            }}
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSelectedTx(tx)}
+                          className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                        >
+                          Inspect
+                        </Button>
+                      )}
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-zinc-400 hover:text-zinc-900 rounded-md"
                           >
-                            Confirm Lease Renewal
+                            <HugeiconsIcon icon={MoreHorizontalIcon} size={15} />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-44 text-xs">
+                          <DropdownMenuItem onClick={() => setSelectedTx(tx)} className="cursor-pointer">
+                            View Details
                           </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setSelectedTx(tx);
+                              setIsViewingReceipt(true);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            View Official Receipt
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
 
               {filteredData.length === 0 && (
                 <TableRow>
-                  <TableCell
-                    colSpan={7}
-                    className="h-32 text-center text-zinc-500 text-sm"
-                  >
+                  <TableCell colSpan={7} className="h-32 text-center text-zinc-500 text-xs">
                     No transactions match your current filters.
                   </TableCell>
                 </TableRow>
@@ -487,100 +503,62 @@ export default function TransactionsClient({
         </div>
       </div>
 
-      {/* INDUSTRY STANDARD TRANSACTION DESK (Sheet) */}
-      <Dialog
-        open={!!selectedTx && !isViewingReceipt}
-        onOpenChange={(open) => !open && setSelectedTx(null)}
-      >
-        <DialogContent className="w-full sm:max-w-xl md:max-w-4xl p-0 bg-white border border-slate-200/80 flex flex-col md:flex-row font-sans rounded-lg max-h-[85vh] overflow-hidden">
+      {/* RIGHT-HAND TRANSACTION INSPECTOR DRAWER */}
+      <Sheet open={!!selectedTx && !isViewingReceipt} onOpenChange={(open) => !open && setSelectedTx(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans"
+        >
           {selectedTx && (
             <>
-              {/* Left Column: Financials & Context */}
-              <div className="w-full md:w-[340px] shrink-0 bg-zinc-50/50 flex flex-col border-b md:border-b-0 md:border-r border-zinc-200/60">
-                <div className="p-6 md:p-8 flex-1 flex flex-col">
-                  <div className="flex flex-wrap items-center gap-2 mb-8">
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-2">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <div className="flex items-center gap-2">
                     <Badge
                       variant="outline"
-                      className={`px-2 py-0 border-0 rounded text-[9px] uppercase tracking-wider font-bold h-5 ${getStatusBadge(selectedTx.status)}`}
+                      className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                        selectedTx.status
+                      )}`}
                     >
-                      {selectedTx.status}
+                      {selectedTx.status.replace(/_/g, " ")}
                     </Badge>
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${getPurposeBadge(selectedTx.paymentPurpose)}`}
+                      className={`px-2 py-0.5 rounded text-[10px] font-medium ${getPurposeBadge(
+                        selectedTx.paymentPurpose
+                      )}`}
                     >
                       {selectedTx.paymentPurpose.replace(/_/g, " ")}
                     </span>
                   </div>
-
-                  <div className="mb-10">
-                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-2">Total Amount</p>
-                    <h2 className="text-4xl font-semibold tracking-tighter text-zinc-900 font-tabular-nums leading-none">
-                      {formatCurrency(
-                        selectedTx.amount,
-                        selectedTx.currency,
-                      ).replace("GH", "")}
-                    </h2>
-                  </div>
-
-                  <div className="mt-auto pt-8 border-t border-zinc-200/60">
-                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-4">Paid By</p>
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-10 w-10 border border-zinc-200/60">
-                        <AvatarImage src={selectedTx.user.profilePicture} />
-                        <AvatarFallback className="bg-white text-zinc-600 font-medium text-xs">
-                          {selectedTx.user.name.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col min-w-0">
-                        <h3 className="text-sm font-semibold tracking-tight text-zinc-900 leading-none truncate">
-                          {selectedTx.user.name}
-                        </h3>
-                        <p className="text-[12px] text-zinc-500 mt-1 leading-none truncate">
-                          {selectedTx.user.email}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <span className="text-[11px] font-mono text-zinc-500">{selectedTx.reference}</span>
                 </div>
+                <SheetTitle className="text-2xl font-semibold text-zinc-900 tabular-nums">
+                  {formatCurrency(selectedTx.amount, selectedTx.currency)}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-zinc-500">
+                  Paid by {selectedTx.user.name} ({selectedTx.user.email})
+                </SheetDescription>
+              </SheetHeader>
 
-                {/* Left Column Bottom Action */}
-                <div className="p-4 border-t border-zinc-200/60 bg-white md:bg-zinc-50/50 mt-auto">
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsViewingReceipt(true)}
-                    className="h-10 w-full text-[12px] font-medium border-zinc-200/60 hover:bg-white md:hover:bg-white rounded-lg flex items-center justify-center gap-2 text-zinc-700 bg-white md:bg-transparent"
-                  >
-                    View Official Receipt
-                    <HugeiconsIcon
-                      icon={ArrowUpRight01Icon}
-                      size={14}
-                      className="text-zinc-400"
-                    />
-                  </Button>
-                </div>
-              </div>
-
-              {/* Right Column: Scrollable Data Body */}
-              <div className="flex-1 overflow-y-auto bg-white p-6 md:p-8 space-y-8">
-                {/* 1. Property Context Card */}
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-                      Associated Property
-                    </h3>
-                    <Link
-                      href={`/admin/properties/${selectedTx.listing.slug}`}
-                      target="_blank"
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 tracking-wide transition-colors"
-                    >
-                      View Asset{" "}
-                      <HugeiconsIcon icon={LinkSquare01Icon} size={12} />
-                    </Link>
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {/* ASSOCIATED PROPERTY */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-zinc-900">Associated Property</h3>
+                    {selectedTx.listing.slug && (
+                      <Link
+                        href={`/admin/properties/${selectedTx.listing.slug}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
+                      >
+                        View Asset <HugeiconsIcon icon={LinkSquare01Icon} size={12} />
+                      </Link>
+                    )}
                   </div>
 
-                  <div className="rounded-lg border border-zinc-200/60 overflow-hidden">
-                    <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                      <div className="h-12 w-12 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/60">
+                  <div className="rounded-lg border border-zinc-200/80 overflow-hidden bg-white">
+                    <div className="p-3.5 bg-zinc-50/60 flex items-center gap-3 border-b border-zinc-200/70">
+                      <div className="h-11 w-11 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/80 flex items-center justify-center">
                         {selectedTx.listing.image ? (
                           <img
                             src={selectedTx.listing.image}
@@ -588,145 +566,131 @@ export default function TransactionsClient({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <HugeiconsIcon
-                              icon={Building03Icon}
-                              size={16}
-                              className="text-zinc-300"
-                            />
-                          </div>
+                          <HugeiconsIcon icon={Building03Icon} size={16} className="text-zinc-300" />
                         )}
                       </div>
-                      <div className="flex flex-col justify-center min-w-0">
-                        <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-zinc-900 truncate">
                           {selectedTx.listing.title}
                         </h4>
-                        <p className="text-[12px] text-zinc-500 mt-0.5 truncate">
+                        <p className="text-xs text-zinc-500 truncate">
                           {selectedTx.listing.property.propertyName ||
                             selectedTx.listing.property.location}
                         </p>
                       </div>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px] bg-white">
+
+                    <dl className="grid grid-cols-2 gap-4 p-4 text-xs">
                       <div>
-                        <dt className="text-zinc-500 mb-1">Pricing</dt>
-                        <dd className="font-medium text-zinc-900 font-tabular-nums">
-                          {formatCurrency(selectedTx.listing.price).replace(
-                            "GH",
-                            "",
-                          )}
+                        <dt className="text-zinc-500">Unit Rate</dt>
+                        <dd className="font-semibold text-zinc-900 tabular-nums mt-0.5">
+                          {formatCurrency(selectedTx.listing.price, selectedTx.currency)}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-zinc-500 mb-1">Asset Type</dt>
-                        <dd className="font-medium text-zinc-900 capitalize">
-                          {selectedTx.listing.property.propertyType.replace(
-                            "_",
-                            " ",
-                          )}
+                        <dt className="text-zinc-500">Asset Type</dt>
+                        <dd className="font-medium text-zinc-900 capitalize mt-0.5">
+                          {selectedTx.listing.property.propertyType.replace("_", " ")}
                         </dd>
                       </div>
-                      <div className="col-span-2">
-                        <dt className="text-zinc-500 mb-1.5">Configurations</dt>
-                        <dd className="flex items-center gap-4 text-zinc-700 font-medium flex-wrap">
-                          <span className="flex items-center gap-1.5">
-                            <HugeiconsIcon
-                              icon={BedSingle01Icon}
-                              size={14}
-                              className="text-zinc-400"
-                            />
-                            {selectedTx.listing.features.bedrooms} Bed
+                      <div className="col-span-2 flex items-center gap-4 text-zinc-600 pt-1 border-t border-zinc-100">
+                        <span className="inline-flex items-center gap-1.5">
+                          <HugeiconsIcon icon={BedSingle01Icon} size={14} className="text-zinc-400" />
+                          {selectedTx.listing.features.bedrooms} Bed
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <HugeiconsIcon icon={Bathtub01Icon} size={14} className="text-zinc-400" />
+                          {selectedTx.listing.features.bathrooms} Bath
+                        </span>
+                        {selectedTx.listing.features.sizeSqm > 0 && (
+                          <span className="inline-flex items-center gap-1.5">
+                            <HugeiconsIcon icon={Maximize01Icon} size={14} className="text-zinc-400" />
+                            {selectedTx.listing.features.sizeSqm} sqm
                           </span>
-                          <span className="flex items-center gap-1.5">
-                            <HugeiconsIcon
-                              icon={Bathtub01Icon}
-                              size={14}
-                              className="text-zinc-400"
-                            />
-                            {selectedTx.listing.features.bathrooms} Bath
-                          </span>
-                          {selectedTx.listing.features.sizeSqm > 0 && (
-                            <span className="flex items-center gap-1.5">
-                              <HugeiconsIcon
-                                icon={Maximize01Icon}
-                                size={14}
-                                className="text-zinc-400"
-                              />
-                              {selectedTx.listing.features.sizeSqm} sqm
-                            </span>
-                          )}
-                        </dd>
+                        )}
                       </div>
                     </dl>
                   </div>
-                </section>
+                </div>
 
-                {/* 2. Audit Details Block */}
-                <section>
-                  <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-4">
-                    Audit Log
-                  </h3>
-                  <div className="bg-white border border-zinc-200/60 rounded-lg overflow-hidden">
-                    <dl className="divide-y divide-zinc-100 text-[13px]">
-                      <div className="flex justify-between items-center py-3 px-4 hover:bg-zinc-50/50 transition-colors">
-                        <dt className="text-zinc-500 font-medium">
-                          Reference ID
-                        </dt>
-                        <dd className="text-zinc-900 font-mono tracking-tight text-right font-medium">
-                          {selectedTx.reference}
-                        </dd>
+                {/* AUDIT LOG */}
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-zinc-900">Audit Details</h3>
+                  <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+                    <dl className="divide-y divide-zinc-100 text-xs">
+                      <div className="flex justify-between items-center py-2.5 px-4">
+                        <dt className="text-zinc-500">Reference ID</dt>
+                        <dd className="text-zinc-900 font-mono font-medium">{selectedTx.reference}</dd>
                       </div>
-                      <div className="flex justify-between items-center py-3 px-4 hover:bg-zinc-50/50 transition-colors">
-                        <dt className="text-zinc-500 font-medium">
-                          Created At
-                        </dt>
-                        <dd className="text-zinc-900 font-tabular-nums text-right font-medium">
-                          {formatDate(selectedTx.createdAt)}
-                        </dd>
+                      <div className="flex justify-between items-center py-2.5 px-4">
+                        <dt className="text-zinc-500">Created At</dt>
+                        <dd className="text-zinc-900 tabular-nums">{formatDate(selectedTx.createdAt)}</dd>
                       </div>
                       {selectedTx.paidAt && (
-                        <div className="flex justify-between items-center py-3 px-4 hover:bg-zinc-50/50 transition-colors">
-                          <dt className="text-zinc-500 font-medium">
-                            Cleared At
-                          </dt>
-                          <dd className="text-emerald-700 font-tabular-nums text-right font-medium">
+                        <div className="flex justify-between items-center py-2.5 px-4">
+                          <dt className="text-zinc-500">Cleared At</dt>
+                          <dd className="text-emerald-700 font-medium tabular-nums">
                             {formatDate(selectedTx.paidAt)}
                           </dd>
                         </div>
                       )}
-                      <div className="flex justify-between items-center py-3 px-4 hover:bg-zinc-50/50 transition-colors">
-                        <dt className="text-zinc-500 font-medium">Channel</dt>
-                        <dd className="text-zinc-900 capitalize text-right flex items-center gap-1.5 font-medium">
+                      <div className="flex justify-between items-center py-2.5 px-4">
+                        <dt className="text-zinc-500">Payment Channel</dt>
+                        <dd className="text-zinc-900 capitalize inline-flex items-center gap-1.5 font-medium">
                           {getChannelIcon(selectedTx.channel)}
-                          {selectedTx.channel.replace("_", " ")}
+                          {selectedTx.channel.replace(/_/g, " ")}
                         </dd>
                       </div>
                       {selectedTx.leaseId && (
-                        <div className="flex justify-between items-center py-3 px-4 bg-zinc-50/50 border-t-zinc-200/60">
-                          <dt className="text-zinc-500 font-medium">
-                            Lease Link
-                          </dt>
-                          <dd className="flex items-center gap-1 text-zinc-900 text-right font-medium">
-                            <HugeiconsIcon
-                              icon={ArrowUpRight01Icon}
-                              size={14}
-                              className="text-zinc-400"
-                            />
-                            <span className="font-mono tracking-tight text-[12px] uppercase">
-                              {selectedTx.leaseId.slice(-8)}
-                            </span>
+                        <div className="flex justify-between items-center py-2.5 px-4 bg-zinc-50/50">
+                          <dt className="text-zinc-500">Lease Reference</dt>
+                          <dd className="font-mono text-zinc-900 uppercase">
+                            {selectedTx.leaseId.slice(-8)}
                           </dd>
                         </div>
                       )}
                     </dl>
                   </div>
-                </section>
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex items-center justify-between gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsViewingReceipt(true)}
+                  className="h-8 text-xs flex-1"
+                >
+                  View Official Receipt
+                  <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} className="ml-1.5 text-zinc-400" />
+                </Button>
+
+                {selectedTx.status === "Pending" && selectedTx.paymentPurpose === "Lease_Renewal" && (
+                  <Button
+                    size="sm"
+                    disabled={isConfirmingRenewal}
+                    onClick={() => {
+                      startRenewalTransition(async () => {
+                        const res = await confirmManualRenewalAction(selectedTx.id);
+                        if (res.success) {
+                          toast.success(res.message || "Lease renewal confirmed.");
+                          setSelectedTx(null);
+                          router.refresh();
+                        } else {
+                          toast.error(res.error || "Failed to confirm renewal.");
+                        }
+                      });
+                    }}
+                    className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white flex-1"
+                  >
+                    Confirm Renewal
+                  </Button>
+                )}
               </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
-
