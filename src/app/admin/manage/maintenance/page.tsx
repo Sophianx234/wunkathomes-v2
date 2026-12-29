@@ -93,8 +93,8 @@ export default async function MaintenancePage({
   const currentPage = Math.max(1, parseInt(resolvedParams.page || "1", 10));
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-6 lg:pb-10 font-sans">
-      <div className="max-w-[1400px] mx-auto">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto">
         <Suspense key={currentPage} fallback={<MaintenanceSkeleton />}>
           <DataLoader page={currentPage} />
         </Suspense>

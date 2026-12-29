@@ -4,20 +4,14 @@ import React, { useState, useMemo, useTransition, useEffect } from "react";
 import Link from "next/link";
 import {
   Search01Icon,
-  FilterIcon,
-  Alert01Icon,
   Ticket01Icon,
-  CheckmarkCircle01Icon,
-  Wrench01Icon,
-  Image01Icon,
   Cancel01Icon,
-  Clock01Icon,
-  TimeQuarterIcon,
   LinkSquare01Icon,
   Building03Icon,
   SmartPhone01Icon,
   Mail01Icon,
   Loading03Icon,
+  MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { toast } from "sonner";
@@ -33,7 +27,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,11 +60,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { updateMaintenanceStatusAction } from "@/actions/admin/maintenance.action";
-import { MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 
-// --- TYPES ---
 export type MaintenanceStatus = "Pending" | "In_Progress" | "Resolved" | "Cancelled";
 export type MaintenancePriority = "Low" | "Routine" | "High" | "Emergency";
+type MaintenanceTab = "pending" | "in_progress" | "resolved" | "all";
 
 export interface MaintenanceTicket {
   id: string;
@@ -89,7 +97,6 @@ interface MaintenanceClientProps {
   initialTickets: MaintenanceTicket[];
 }
 
-// --- UTILS ---
 const formatRelativeTime = (dateString: string) => {
   const date = new Date(dateString);
   const now = new Date();
@@ -101,66 +108,79 @@ const formatRelativeTime = (dateString: string) => {
   const diffInHours = Math.floor(diffInMinutes / 60);
   if (diffInHours < 24) return `${diffInHours}h ago`;
   const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays} days ago`;
-  
+  if (diffInDays < 7) return `${diffInDays}d ago`;
+
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
 };
 
-const getStatusConfig = (status: MaintenanceStatus) => {
-  const configs = {
-    Pending: { icon: Alert01Icon, label: "Awaiting", color: "", badge: "bg-black text-white " },
-    In_Progress: { icon: Wrench01Icon, label: "In Progress", color: "", badge: "bg-black text-white" },
-    Resolved: { icon: CheckmarkCircle01Icon, label: "Resolved", color: "", badge: "bg-black text-white" },
-    Cancelled: { icon: Cancel01Icon, label: "Cancelled", color: "", badge: "bg-black text-white" },
-  };
-  return configs[status];
+const getStatusBadge = (status: MaintenanceStatus) => {
+  switch (status) {
+    case "Pending":
+      return "bg-amber-50 text-amber-700 border border-amber-200/70";
+    case "In_Progress":
+      return "bg-blue-50 text-blue-700 border border-blue-200/70";
+    case "Resolved":
+      return "bg-emerald-50 text-emerald-700 border border-emerald-200/70";
+    case "Cancelled":
+      return "bg-zinc-100 text-zinc-600 border border-zinc-200/80";
+    default:
+      return "bg-zinc-100 text-zinc-600 border border-zinc-200/80";
+  }
+};
+
+const getStatusLabel = (status: MaintenanceStatus) => {
+  if (status === "Pending") return "Awaiting";
+  return status.replace("_", " ");
 };
 
 const getPriorityDot = (priority: MaintenancePriority) => {
-  const colors = {
-    Low: "bg-emerald-400",
-    Routine: "bg-blue-400",
-    High: "bg-zinc-400",
-    Emergency: "bg-zinc-500 animate-pulse ring-2 ring-zinc-500/20",
+  const colors: Record<MaintenancePriority, string> = {
+    Low: "bg-emerald-500",
+    Routine: "bg-blue-500",
+    High: "bg-amber-500",
+    Emergency: "bg-rose-500 animate-pulse",
   };
-  return colors[priority];
+  return colors[priority] || "bg-zinc-400";
 };
 
-// --- MAIN COMPONENT ---
 export default function MaintenanceClient({ initialTickets }: MaintenanceClientProps) {
   const [tickets, setTickets] = useState<MaintenanceTicket[]>(initialTickets);
-  
-  // Filters
+  const [activeTab, setActiveTab] = useState<MaintenanceTab>("pending");
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | MaintenanceStatus>("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | MaintenancePriority>("all");
   const [categoryFilter, setCategoryFilter] = useState<"all" | string>("all");
 
-  // Sheet, Image Viewer & Confirmation State
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
   const [pendingStatusChange, setPendingStatusChange] = useState<MaintenanceStatus | null>(null);
+  const [ticketToUpdate, setTicketToUpdate] = useState<MaintenanceTicket | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Sync state if server data refreshes
   useEffect(() => {
     setTickets(initialTickets);
   }, [initialTickets]);
 
-  // Derived Metrics
   const metrics = useMemo(() => {
     return {
-      open: tickets.filter(t => t.status === "Pending").length,
-      active: tickets.filter(t => t.status === "In_Progress").length,
-      resolved: tickets.filter(t => t.status === "Resolved").length,
+      open: tickets.filter((t) => t.status === "Pending").length,
+      active: tickets.filter((t) => t.status === "In_Progress").length,
+      resolved: tickets.filter((t) => t.status === "Resolved").length,
       total: tickets.length,
     };
   }, [tickets]);
 
-  // Filtered Data
   const filteredData = useMemo(() => {
     return tickets.filter((ticket) => {
-      if (statusFilter !== "all" && ticket.status !== statusFilter) return false;
+      const matchesTab =
+        activeTab === "all"
+          ? true
+          : activeTab === "pending"
+            ? ticket.status === "Pending"
+            : activeTab === "in_progress"
+              ? ticket.status === "In_Progress"
+              : ticket.status === "Resolved" || ticket.status === "Cancelled";
+
+      if (!matchesTab) return false;
       if (priorityFilter !== "all" && ticket.priority !== priorityFilter) return false;
       if (categoryFilter !== "all" && ticket.category !== categoryFilter) return false;
 
@@ -175,21 +195,18 @@ export default function MaintenanceClient({ initialTickets }: MaintenanceClientP
       }
       return true;
     });
-  }, [tickets, searchQuery, statusFilter, priorityFilter, categoryFilter]);
+  }, [tickets, activeTab, searchQuery, priorityFilter, categoryFilter]);
 
-  // Dynamic filter options
-  const uniqueCategories = Array.from(new Set(tickets.map(t => t.category)));
-  const uniquePriorities = Array.from(new Set(tickets.map(t => t.priority)));
+  const uniqueCategories = Array.from(new Set(tickets.map((t) => t.category)));
+  const uniquePriorities = Array.from(new Set(tickets.map((t) => t.priority)));
 
-  // Handle Status Update Flow (Shadcn Confirmation)
-  const [ticketToUpdate, setTicketToUpdate] = useState<MaintenanceTicket | null>(null);
-
-  const requestStatusChange = (newStatus: MaintenanceStatus, targetTicket: MaintenanceTicket = selectedTicket!) => {
+  const requestStatusChange = (
+    newStatus: MaintenanceStatus,
+    targetTicket: MaintenanceTicket = selectedTicket!
+  ) => {
     if (!targetTicket || newStatus === targetTicket.status) return;
     setTicketToUpdate(targetTicket);
     setPendingStatusChange(newStatus);
-    // Since we are changing this to be handled immediately without modal confirmation 
-    // we call confirmStatusChange directly or ensure it runs in the same flow.
   };
 
   const confirmStatusChange = () => {
@@ -198,22 +215,29 @@ export default function MaintenanceClient({ initialTickets }: MaintenanceClientP
     const ticketId = ticketToUpdate.id;
 
     startTransition(async () => {
-      // Optimistic UI Update
-      setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: newStatus, updatedAt: new Date().toISOString() } : t));
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticketId
+            ? { ...t, status: newStatus, updatedAt: new Date().toISOString() }
+            : t
+        )
+      );
       if (selectedTicket?.id === ticketId) {
-        setSelectedTicket({ ...selectedTicket, status: newStatus, updatedAt: new Date().toISOString() });
+        setSelectedTicket({
+          ...selectedTicket,
+          status: newStatus,
+          updatedAt: new Date().toISOString(),
+        });
       }
 
-      // Server Action
       const result = await updateMaintenanceStatusAction(ticketId, newStatus);
       if (result.success) {
         toast.success(result.message);
       } else {
         toast.error(result.error);
-        // Revert Optimistic Update
         setTickets(initialTickets);
         if (selectedTicket?.id === ticketId) {
-          setSelectedTicket(initialTickets.find(t => t.id === ticketId) || null);
+          setSelectedTicket(initialTickets.find((t) => t.id === ticketId) || null);
         }
       }
       setPendingStatusChange(null);
@@ -222,508 +246,511 @@ export default function MaintenanceClient({ initialTickets }: MaintenanceClientP
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-6 lg:pb-10 font-sans">
-      <div className="max-w-[1400px] mx-auto space-y-6">
-        
-        {/* HEADER & METRICS CARDS */}
+    <div className="space-y-5">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div>
-          <h1 className="text-2xl font-black text-zinc-900 tracking-tight uppercase mb-6">
-            Support Tickets
+          <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+            Maintenance &amp; Support Tickets
           </h1>
-          
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-lg border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] flex flex-col justify-between">
-              <span className="text-[12px] font-medium text-zinc-500 uppercase tracking-widest">Open tickets</span>
-              <span className="text-3xl font-bold tracking-tighter text-zinc-900 mt-2 font-tabular-nums">{metrics.open.toString().padStart(2, '0')}</span>
-            </div>
-            <div className="bg-white p-5 rounded-lg border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] flex flex-col justify-between">
-              <span className="text-[12px] font-medium text-zinc-500 uppercase tracking-widest">Active tickets</span>
-              <span className="text-3xl font-bold tracking-tighter text-zinc-900 mt-2 font-tabular-nums">{metrics.active.toString().padStart(2, '0')}</span>
-            </div>
-            <div className="bg-white p-5 rounded-lg border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] flex flex-col justify-between">
-              <span className="text-[12px] font-medium text-zinc-500 uppercase tracking-widest">Resolved</span>
-              <span className="text-3xl font-bold tracking-tighter text-zinc-900 mt-2 font-tabular-nums">{metrics.resolved.toString().padStart(2, '0')}</span>
-            </div>
-            <div className="bg-white p-5 rounded-lg border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] flex flex-col justify-between">
-              <span className="text-[12px] font-medium text-zinc-500 uppercase tracking-widest">Total volume</span>
-              <span className="text-3xl font-bold tracking-tighter text-zinc-900 mt-2 font-tabular-nums">{metrics.total.toString().padStart(2, '0')}</span>
-            </div>
-          </div>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Triage tenant repair requests, assign progress, and track resolution.
+          </p>
         </div>
+        {metrics.open > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("pending")}
+            className="h-8 text-xs font-medium border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 self-start sm:self-auto"
+          >
+            {metrics.open} Awaiting Triage
+          </Button>
+        )}
+      </div>
 
-        {/* FILTER BAR */}
-        <section className="flex flex-col md:flex-row items-center gap-3 bg-white p-1.5 border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] rounded-lg w-full ">
-          <div className="relative w-full md:flex-1">
-            <HugeiconsIcon icon={Search01Icon} size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <Input
-              placeholder="Search issues, tenants, or #ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none placeholder:text-zinc-400 rounded-lg"
-            />
-          </div>
+      {/* KPI STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Awaiting Triage</p>
+          <p className="text-xl font-semibold text-amber-700 tabular-nums mt-0.5">
+            {metrics.open}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">In Progress</p>
+          <p className="text-xl font-semibold text-blue-700 tabular-nums mt-0.5">
+            {metrics.active}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Resolved</p>
+          <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">
+            {metrics.resolved}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Total Tickets</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+            {metrics.total}
+          </p>
+        </div>
+      </div>
 
-          <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
+      {/* TABS + FILTERS + TABLE */}
+      <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MaintenanceTab)}>
+            <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+              <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Awaiting ({metrics.open})
+              </TabsTrigger>
+              <TabsTrigger value="in_progress" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                In Progress ({metrics.active})
+              </TabsTrigger>
+              <TabsTrigger value="resolved" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Resolved ({metrics.resolved})
+              </TabsTrigger>
+              <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                All ({metrics.total})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full md:w-auto px-2 pb-1 md:pb-0">
-            <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val as any)}>
-              <SelectTrigger className="w-full md:w-[130px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="Pending">Awaiting</SelectItem>
-                <SelectItem value="In_Progress">In Progress</SelectItem>
-                <SelectItem value="Resolved">Resolved</SelectItem>
-                <SelectItem value="Cancelled">Cancelled</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div className="relative flex-1 sm:w-60">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <Input
+                placeholder="Search issue, tenant, #ticket..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+              />
+            </div>
 
             <Select value={priorityFilter} onValueChange={(val) => setPriorityFilter(val as any)}>
-              <SelectTrigger className="w-full md:w-[130px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
+              <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80">
                 <SelectValue placeholder="All Priorities" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Priorities</SelectItem>
                 {uniquePriorities.map((p) => (
-                  <SelectItem key={p} value={p}>{p}</SelectItem>
+                  <SelectItem key={p} value={p}>
+                    {p}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full md:w-[140px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
+              <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 {uniqueCategories.map((c) => (
-                  <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>
+                  <SelectItem key={c} value={c}>
+                    {c.replace("_", " ")}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
-            <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setSearchQuery("");
-                setStatusFilter("all");
-                setPriorityFilter("all");
-                setCategoryFilter("all");
-              }}
-              className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 shrink-0 ml-auto md:ml-0 rounded-md"
-            >
-              <HugeiconsIcon icon={FilterIcon} size={14} />
-            </Button>
-          </div>
-        </section>
-
-        {/* TICKET LIST */}
-        <div className="bg-white border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] rounded-lg overflow-hidden">
-          <div className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-zinc-200/60 bg-zinc-50/30 text-[12px] font-medium text-zinc-500">
-            <div className="col-span-12 md:col-span-4">Ticket Title & Details</div>
-            <div className="hidden md:block col-span-2">Status</div>
-            <div className="hidden md:block col-span-2">Priority</div>
-            <div className="hidden md:block col-span-2">Updated</div>
-            <div className="hidden md:block col-span-1">Created</div>
-            <div className="hidden md:block col-span-1 text-right">Action</div>
-          </div>
-
-          <div className="divide-y divide-zinc-100">
-            {filteredData.map((ticket) => {
-              const statusCfg = getStatusConfig(ticket.status);
-              
-              return (
-                <div 
-                  key={ticket.id} 
-                  className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-zinc-50/50 transition-colors group bg-white"
-                >
-                  {/* Issue Info */}
-                  <div className="col-span-12 md:col-span-4 flex items-start gap-3">
-                    <Avatar className="h-10 w-10 mt-0.5 shrink-0 border border-zinc-200/60">
-                      <AvatarImage src={ticket.user.profilePicture} />
-                      <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-xs font-medium">
-                        {ticket.user.name.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="text-[13px] font-semibold tracking-tight text-zinc-900 truncate">
-                          {ticket.title}
-                        </span>
-                        <span className="text-[11px] text-zinc-400 font-mono tracking-tighter shrink-0">
-                          #{ticket.ticketNumber.slice(-4)}
-                        </span>
-                      </div>
-                      <span className="text-[12px] text-zinc-500 truncate mb-1.5 pr-4">
-                        {ticket.description}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-medium text-zinc-700">
-                          {ticket.user.name}
-                        </span>
-                        <span className="text-[10px] font-medium text-zinc-500 bg-zinc-100/50 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                          {ticket.listing.title}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Status Dropdown */}
-                  <div className="hidden md:flex col-span-2 items-center">
-                    <Select 
-                      value={ticket.status} 
-                      onValueChange={(val) => {
-                        requestStatusChange(val as MaintenanceStatus, ticket);
-                      }}
-                    >
-                      <SelectTrigger className="h-8 border-0 bg-transparent hover:bg-zinc-100/50 focus:ring-0 p-0 px-2 w-auto gap-2 rounded-md">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[12px] font-medium text-zinc-700">{statusCfg.label}</span>
-                        </div>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Pending">Awaiting</SelectItem>
-                        <SelectItem value="In_Progress">In Progress</SelectItem>
-                        <SelectItem value="Resolved">Resolved</SelectItem>
-                        <SelectItem value="Cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Priority */}
-                  <div className="hidden md:flex col-span-2 items-center gap-2">
-                    <div className={`h-2.5 w-2.5 rounded-full ${getPriorityDot(ticket.priority)}`} />
-                    <span className="text-[12px] font-medium text-zinc-700">
-                      {ticket.priority}
-                    </span>
-                  </div>
-
-                  {/* Updated At */}
-                  <div className="hidden md:flex col-span-2 items-center gap-1.5 text-zinc-500">
-                    <HugeiconsIcon icon={TimeQuarterIcon} size={14} />
-                    <span className="text-[12px] font-medium">
-                      {formatRelativeTime(ticket.updatedAt)}
-                    </span>
-                  </div>
-
-                  {/* Created At */}
-                  <div className="hidden md:flex col-span-1 items-center gap-1.5 text-zinc-500">
-                    <HugeiconsIcon icon={Clock01Icon} size={14} />
-                    <span className="text-[12px] font-medium font-tabular-nums">
-                      {new Date(ticket.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                    </span>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="hidden md:flex col-span-1 items-center justify-end">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <HugeiconsIcon icon={MoreHorizontalIcon} size={16} className="text-zinc-500" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-[160px]">
-                        <DropdownMenuItem
-                          onClick={() => setSelectedTicket(ticket)}
-                          className="text-xs font-medium cursor-pointer"
-                        >
-                          View Details
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-              );
-            })}
-
-            {filteredData.length === 0 && (
-              <div className="py-20 text-center flex flex-col items-center justify-center">
-                <HugeiconsIcon icon={Ticket01Icon} size={32} className="text-zinc-300 mb-3" />
-                <p className="text-sm font-medium text-zinc-500">No tickets found matching your criteria.</p>
-              </div>
+            {(searchQuery || priorityFilter !== "all" || categoryFilter !== "all") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setPriorityFilter("all");
+                  setCategoryFilter("all");
+                }}
+                className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
+              >
+                Reset
+              </Button>
             )}
           </div>
         </div>
+
+        <Table>
+          <TableHeader className="bg-zinc-50/60">
+            <TableRow className="border-zinc-200/70 hover:bg-transparent">
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Ticket</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Tenant / Property</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Priority</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Updated</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredData.map((ticket) => (
+              <TableRow
+                key={ticket.id}
+                className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
+                onClick={() => setSelectedTicket(ticket)}
+              >
+                <TableCell className="py-3 align-middle max-w-[280px]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-zinc-900 truncate">
+                      {ticket.title}
+                    </span>
+                    <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+                      #{ticket.ticketNumber.slice(-4)}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 truncate mt-0.5">{ticket.description}</p>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar className="h-7 w-7 border border-zinc-200/70 shrink-0">
+                      <AvatarImage src={ticket.user.profilePicture} />
+                      <AvatarFallback className="bg-zinc-100 text-zinc-700 text-[10px] font-medium">
+                        {ticket.user.name.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-zinc-900 truncate max-w-[160px]">
+                        {ticket.user.name}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 truncate max-w-[160px]">
+                        {ticket.listing.title}
+                      </p>
+                    </div>
+                  </div>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700">
+                    <span className={`h-2 w-2 rounded-full ${getPriorityDot(ticket.priority)}`} />
+                    <span>{ticket.priority}</span>
+                  </div>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                      ticket.status
+                    )}`}
+                  >
+                    {getStatusLabel(ticket.status)}
+                  </Badge>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle text-[11px] text-zinc-500 whitespace-nowrap">
+                  {formatRelativeTime(ticket.updatedAt)}
+                </TableCell>
+
+                <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                  <div className="inline-flex items-center gap-1.5 justify-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedTicket(ticket)}
+                      className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                    >
+                      Inspect
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-zinc-400 hover:text-zinc-900 rounded-md"
+                        >
+                          <HugeiconsIcon icon={MoreHorizontalIcon} size={15} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40 text-xs">
+                        <DropdownMenuItem onClick={() => setSelectedTicket(ticket)} className="cursor-pointer">
+                          View Details
+                        </DropdownMenuItem>
+                        {ticket.status === "Pending" && (
+                          <DropdownMenuItem
+                            onClick={() => requestStatusChange("In_Progress", ticket)}
+                            className="cursor-pointer"
+                          >
+                            Mark In Progress
+                          </DropdownMenuItem>
+                        )}
+                        {ticket.status !== "Resolved" && (
+                          <DropdownMenuItem
+                            onClick={() => requestStatusChange("Resolved", ticket)}
+                            className="cursor-pointer"
+                          >
+                            Mark Resolved
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+
+            {filteredData.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="h-36 text-center">
+                  <div className="flex flex-col items-center justify-center text-zinc-400">
+                    <HugeiconsIcon icon={Ticket01Icon} size={24} className="mb-2" />
+                    <p className="text-xs font-medium text-zinc-500">No tickets found.</p>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
 
       {/* FULL-SCREEN IMAGE VIEWER */}
       {expandedImage && (
-        <div 
+        <div
           className="fixed inset-0 z-[9999] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm"
-          style={{ pointerEvents: 'auto' }}
+          style={{ pointerEvents: "auto" }}
           onClick={() => setExpandedImage(null)}
         >
-          <div className="relative max-w-5xl w-full h-full max-h-[90vh] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-            <button 
+          <div
+            className="relative max-w-5xl w-full h-full max-h-[90vh] flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
               className="absolute -top-3 right-4 text-white bg-white/10 hover:bg-white/20 rounded-full p-2 transition-colors z-10"
               onClick={() => setExpandedImage(null)}
             >
               <HugeiconsIcon icon={Cancel01Icon} size={24} />
             </button>
-            <img 
-              src={expandedImage} 
-              alt="Issue attachment" 
-              className="max-w-full max-h-full object-contain rounded-lg shadow-sm" 
+            <img
+              src={expandedImage}
+              alt="Issue attachment"
+              className="max-w-full max-h-full object-contain rounded-lg shadow-sm"
             />
           </div>
         </div>
       )}
 
-      {/* INDUSTRY STANDARD TICKET CRM SHEET */}
-      <Dialog open={!!selectedTicket} onOpenChange={(open) => !open && setSelectedTicket(null)}>
-        <DialogContent className="w-full sm:max-w-xl md:max-w-2xl p-0 bg-[#FAFAFA] border border-slate-200/80 flex flex-col font-sans shadow-sm rounded-lg max-h-[85vh] overflow-hidden">
-          {selectedTicket && (() => {
-            const currentStatusCfg = getStatusConfig(selectedTicket.status);
-            return (
-              <>
-                {/* Header Context Section */}
-                <div className="px-6 py-8 border-b border-zinc-200/60 bg-zinc-50/30">
-                  
-
-                  <h2 className="text-xl font-semibold tracking-tight text-zinc-900 leading-tight mb-2">
-                    {selectedTicket.title}
-                  </h2>
-                <div className="flex items-center gap-4">
-
-                  <p className="text-[12px] text-zinc-500 font-mono tracking-widest uppercase">
-                    TICKET #{selectedTicket.ticketNumber.slice(-8)}
-                  </p>
-                  <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">
-                        {selectedTicket.priority} Priority
-                      </span>
+      {/* RIGHT-HAND TICKET INSPECTOR SHEET */}
+      <Sheet open={!!selectedTicket} onOpenChange={(open) => !open && setSelectedTicket(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans"
+        >
+          {selectedTicket && (
+            <>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-2">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                      selectedTicket.status
+                    )}`}
+                  >
+                    {getStatusLabel(selectedTicket.status)}
+                  </Badge>
+                  <span className="text-[11px] font-mono text-zinc-500">
+                    #{selectedTicket.ticketNumber.slice(-8)} · {selectedTicket.priority} Priority
+                  </span>
                 </div>
+                <SheetTitle className="text-base font-semibold text-zinc-900 leading-snug">
+                  {selectedTicket.title}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-zinc-500">
+                  Reported by {selectedTicket.user.name} ·{" "}
+                  {formatRelativeTime(selectedTicket.createdAt)}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-zinc-700">Issue Description</p>
+                  <div className="bg-zinc-50/70 border border-zinc-200/80 p-4 rounded-lg text-xs text-zinc-800 leading-relaxed whitespace-pre-wrap">
+                    {selectedTicket.description}
+                  </div>
                 </div>
 
-                {/* Scrollable Data Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-8 space-y-10">
-                  
-                  {/* 1. Issue Description */}
-                  <section>
-                    <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3 flex items-center gap-2">
-                       Description Context
-                    </h3>
-                    <div className="bg-white border border-zinc-200/60 p-4 rounded-lg text-[13px] text-zinc-700 leading-relaxed whitespace-pre-wrap shadow-[0_1px_4px_rgba(0,0,0,0.01)]">
-                      {selectedTicket.description}
+                {/* REPORTER INFO */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-4 space-y-3 text-xs">
+                  <div className="flex items-center gap-3 pb-3 border-b border-zinc-100">
+                    <Avatar className="h-9 w-9 border border-zinc-200">
+                      <AvatarImage src={selectedTicket.user.profilePicture} />
+                      <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                        {selectedTicket.user.name.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-zinc-900 truncate">
+                        {selectedTicket.user.name}
+                      </p>
+                      <p className="text-zinc-500 truncate">{selectedTicket.user.email}</p>
                     </div>
-                  </section>
-
-                  {/* 2. Reporter Context Card */}
-                  <section>
-                    <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-                      Reporter Info
-                    </h3>
-                    <div className="rounded-lg border border-zinc-200/60 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)]">
-                      <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                        <Avatar className="h-12 w-12 border border-zinc-200/60 shrink-0">
-                          <AvatarImage src={selectedTicket.user.profilePicture} />
-                          <AvatarFallback className="bg-zinc-100/50 text-zinc-600 font-medium text-sm">
-                            {selectedTicket.user.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col justify-center min-w-0">
-                          <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
-                            {selectedTicket.user.name}
-                          </h4>
-                          <p className="text-[12px] text-zinc-500 mt-0.5 truncate">
-                            {selectedTicket.user.email}
-                          </p>
-                        </div>
-                      </div>
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px] bg-white">
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-zinc-500 mb-1 flex items-center gap-2"><HugeiconsIcon icon={SmartPhone01Icon} size={12} /> Phone</dt>
-                          <dd className="font-medium text-zinc-900 font-mono tracking-tight">{selectedTicket.user.phone}</dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-zinc-500 mb-1 flex items-center gap-2"><HugeiconsIcon icon={Mail01Icon} size={12} /> Email</dt>
-                          <dd className="font-medium text-zinc-900 truncate" title={selectedTicket.user.email}>{selectedTicket.user.email}</dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-zinc-500 mb-1">Account Status</dt>
-                          <dd className="font-medium text-zinc-900 capitalize flex items-center gap-1.5">
-                            <div className={`h-1.5 w-1.5 rounded-full ${selectedTicket.user.accountStatus === 'Active' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                            {selectedTicket.user.accountStatus || 'Unknown'}
-                          </dd>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-zinc-500 mb-1">KYC Status</dt>
-                          <dd className="font-medium text-zinc-900 capitalize flex items-center gap-1.5">
-                            <div className={`h-1.5 w-1.5 rounded-full ${selectedTicket.user.kycStatus === 'Verified' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                            {selectedTicket.user.kycStatus || 'Pending'}
-                          </dd>
-                        </div>
-                      </dl>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3">
+                    <div>
+                      <dt className="text-zinc-500 flex items-center gap-1.5">
+                        <HugeiconsIcon icon={SmartPhone01Icon} size={12} /> Phone
+                      </dt>
+                      <dd className="font-mono font-medium text-zinc-900 mt-0.5">
+                        {selectedTicket.user.phone}
+                      </dd>
                     </div>
-                  </section>
+                    <div>
+                      <dt className="text-zinc-500 flex items-center gap-1.5">
+                        <HugeiconsIcon icon={Mail01Icon} size={12} /> Email
+                      </dt>
+                      <dd className="font-medium text-zinc-900 truncate mt-0.5">
+                        {selectedTicket.user.email}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
 
-                  {/* 3. Associated Asset Context Card */}
-                  <section>
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-                        Associated Property
-                      </h3>
+                {/* ASSOCIATED PROPERTY */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-zinc-700">Associated Property</p>
+                    {selectedTicket.listing.slug && (
                       <Link
                         href={`/admin/properties/${selectedTicket.listing.slug}`}
                         target="_blank"
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 tracking-wide transition-colors"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
                       >
                         View Asset <HugeiconsIcon icon={LinkSquare01Icon} size={12} />
                       </Link>
+                    )}
+                  </div>
+                  <div className="p-3.5 rounded-lg border border-zinc-200/80 bg-zinc-50/50 flex items-center gap-3">
+                    <div className="h-11 w-11 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/80 flex items-center justify-center">
+                      {selectedTicket.listing.image ? (
+                        <img
+                          src={selectedTicket.listing.image}
+                          alt="Property"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <HugeiconsIcon icon={Building03Icon} size={16} className="text-zinc-300" />
+                      )}
                     </div>
-                    <div className="rounded-lg border border-zinc-200/60 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] bg-white">
-                      <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                        <div className="h-12 w-12 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/60 shadow-sm">
-                          {selectedTicket.listing.image ? (
-                            <img src={selectedTicket.listing.image} alt="Property" className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <HugeiconsIcon icon={Building03Icon} size={16} className="text-zinc-300"/>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex flex-col justify-center min-w-0">
-                          <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
-                            {selectedTicket.listing.title}
-                          </h4>
-                          <p className="text-[12px] text-zinc-500 mt-0.5 truncate">
-                            {selectedTicket.listing.location}
-                          </p>
-                        </div>
-                      </div>
-                      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px]">
-                        <div>
-                          <dt className="text-zinc-500 mb-1">Asset Type</dt>
-                          <dd className="font-medium text-zinc-900 capitalize">
-                            {selectedTicket.listing.propertyType?.replace("_", " ") || "Unknown"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-zinc-500 mb-1">Area / Region</dt>
-                          <dd className="font-medium text-zinc-900 truncate">
-                            {selectedTicket.listing.location}
-                          </dd>
-                        </div>
-                      </dl>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 truncate">
+                        {selectedTicket.listing.title}
+                      </p>
+                      <p className="text-xs text-zinc-500 truncate">
+                        {selectedTicket.listing.location}
+                      </p>
                     </div>
-                  </section>
-
-                  {/* 4. Attached Evidence */}
-                  {selectedTicket.images && selectedTicket.images.length > 0 && (
-                    <section>
-                      <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-                        Attached Evidence
-                      </h3>
-                      <div className="grid grid-cols-3 gap-3">
-                        {selectedTicket.images.map((imgUrl, idx) => (
-                          <button 
-                            key={idx} 
-                            onClick={() => setExpandedImage(imgUrl)}
-                            className="aspect-square rounded-lg border border-zinc-200/80 overflow-hidden group relative bg-zinc-100/50 shadow-[0_1px_4px_rgba(0,0,0,0.01)] focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2"
-                          >
-                            <img src={imgUrl} alt={`Evidence ${idx + 1}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <span className="opacity-0 group-hover:opacity-100 text-white text-[10px] font-bold uppercase tracking-wider bg-black/40 px-2 py-1 rounded backdrop-blur-sm transition-opacity duration-300">View</span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  {/* 5. Status Pipeline Management */}
-                  <section>
-                    <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-                      Maintenance Status
-                    </h3>
-                    <Select
-                      value={selectedTicket.status}
-                      onValueChange={(val) => requestStatusChange(val as MaintenanceStatus)}
-                      disabled={isPending}
-                    >
-                      <SelectTrigger className="w-full h-11 bg-white border border-zinc-200/60 shadow-none font-medium text-zinc-900 focus:ring-0 rounded-lg">
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Pending">Awaiting</SelectItem>
-                        <SelectItem value="In_Progress">In Progress</SelectItem>
-                        <SelectItem value="Resolved">Resolved</SelectItem>
-                        <SelectItem value="Cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </section>
-
+                  </div>
                 </div>
 
-                {/* Fixed Bottom Action Bar */}
-                <div className="p-4 border-t border-zinc-200/60 bg-white flex gap-3">
-                  <a href={`tel:${selectedTicket.user.phone}`} className="flex-1">
-                    <Button variant="outline" className="w-full h-10 rounded-lg border-zinc-200/60 text-zinc-900 hover:bg-zinc-50 font-medium transition-all shadow-none">
-                      Call Tenant
-                    </Button>
-                  </a>
-                  <a href={`mailto:${selectedTicket.user.email}?subject=Regarding Ticket #${selectedTicket.ticketNumber}`} className="flex-1">
-                    <Button className="w-full h-10 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-medium transition-all shadow-none">
-                      Email Tenant
-                    </Button>
-                  </a>
-                </div>
-              </>
-            );
-          })()}
-        </DialogContent>
-      </Dialog>
+                {/* ATTACHED EVIDENCE */}
+                {selectedTicket.images && selectedTicket.images.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-zinc-700">Attached Evidence</p>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {selectedTicket.images.map((imgUrl, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => setExpandedImage(imgUrl)}
+                          className="aspect-square rounded-lg border border-zinc-200 overflow-hidden bg-zinc-100 hover:opacity-90"
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={`Evidence ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-      {/* SHADCN CONFIRMATION DIALOG FOR STATUS CHANGES */}
+                {/* STATUS PIPELINE */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-700 block">
+                    Maintenance Status
+                  </label>
+                  <Select
+                    value={selectedTicket.status}
+                    onValueChange={(val) => requestStatusChange(val as MaintenanceStatus)}
+                    disabled={isPending}
+                  >
+                    <SelectTrigger className="w-full h-9 text-xs bg-white border-zinc-200">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Pending">Awaiting</SelectItem>
+                      <SelectItem value="In_Progress">In Progress</SelectItem>
+                      <SelectItem value="Resolved">Resolved</SelectItem>
+                      <SelectItem value="Cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex gap-2.5">
+                <a href={`tel:${selectedTicket.user.phone}`} className="flex-1">
+                  <Button variant="outline" size="sm" className="w-full h-8 text-xs">
+                    Call Tenant
+                  </Button>
+                </a>
+                <a
+                  href={`mailto:${selectedTicket.user.email}?subject=Regarding Ticket #${selectedTicket.ticketNumber}`}
+                  className="flex-1"
+                >
+                  <Button size="sm" className="w-full h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white">
+                    Email Tenant
+                  </Button>
+                </a>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* STATUS CONFIRMATION DIALOG */}
       <AlertDialog
         open={!!pendingStatusChange}
         onOpenChange={(open) => !open && setPendingStatusChange(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-lg font-semibold tracking-tight text-zinc-900">
+            <AlertDialogTitle className="text-base font-semibold text-zinc-900">
               Confirm Status Update
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-[13px] text-zinc-500 leading-relaxed mt-2">
-              Are you sure you want to transition this ticket to{" "}
-              <span className="font-bold text-zinc-900">
-                {pendingStatusChange?.replace("_", " ")}
-              </span>
-              ? This action will update the system immediately.
+            <AlertDialogDescription className="text-xs text-zinc-500 leading-relaxed">
+              Update this ticket to{" "}
+              <strong className="text-zinc-900">
+                {pendingStatusChange ? getStatusLabel(pendingStatusChange) : ""}
+              </strong>
+              ?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="mt-6 gap-2 sm:gap-0">
-            <AlertDialogCancel
-              disabled={isPending}
-              className="h-9 px-4 text-[12px] font-medium border-zinc-200/60 hover:bg-zinc-50 rounded-lg m-0"
-            >
+          <AlertDialogFooter className="mt-4 gap-2 sm:gap-0">
+            <AlertDialogCancel disabled={isPending} className="h-8 text-xs">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmStatusChange}
               disabled={isPending}
-              className="h-9 px-4 text-[12px] font-medium rounded-lg m-0 bg-black text-white hover:bg-zinc-800 focus:ring-zinc-900"
+              className="h-8 text-xs bg-zinc-900 text-white hover:bg-zinc-800"
             >
               {isPending ? (
                 <>
-                  <HugeiconsIcon
-                    icon={Loading03Icon}
-                    className="animate-spin mr-2"
-                    size={14}
-                  />{" "}
+                  <HugeiconsIcon icon={Loading03Icon} className="animate-spin mr-1.5" size={13} />
                   Saving...
                 </>
               ) : (
-                "Confirm Transition"
+                "Confirm Update"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
     </div>
   );
 }
