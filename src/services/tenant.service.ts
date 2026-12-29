@@ -46,13 +46,22 @@ export async function getTenantsData() {
     transactionsByLease[lId].push(tx);
   }
 
-  // 2b. Fetch SmartLocks for these properties
+  // 2b. Fetch SmartLocks matching listingId first, falling back to unassigned property-level locks
+  const listingIds = validLeases.map((l: any) => l.listingId?._id).filter(Boolean);
   const propertyIds = validLeases.map((l: any) => l.listingId?.propertyId?._id).filter(Boolean);
-  const smartLocks = await SmartLock.find({ propertyId: { $in: propertyIds } }).lean();
-  
+  const smartLocks = await SmartLock.find({
+    $or: [
+      { listingId: { $in: listingIds } },
+      { propertyId: { $in: propertyIds }, listingId: null },
+    ],
+  }).lean();
+
+  const smartLockByListingId: Record<string, any> = {};
   const smartLockByPropertyId: Record<string, any> = {};
   for (const lock of smartLocks) {
-    if (lock.propertyId) {
+    if (lock.listingId) {
+      smartLockByListingId[lock.listingId.toString()] = lock;
+    } else if (lock.propertyId) {
       smartLockByPropertyId[lock.propertyId.toString()] = lock;
     }
   }
@@ -102,8 +111,11 @@ export async function getTenantsData() {
     const regionName = locationData?.region || "Unknown Region";
     const locationStr = locationData ? `${locationData.area}, ${regionName}` : "Accra, Ghana";
 
+    const listingIdStr = lease.listingId?._id?.toString();
     const propId = lease.listingId?.propertyId?._id?.toString();
-    const lock = propId ? smartLockByPropertyId[propId] : null;
+    const lock =
+      (listingIdStr ? smartLockByListingId[listingIdStr] : null) ||
+      (propId ? smartLockByPropertyId[propId] : null);
 
     return {
       id: lId,

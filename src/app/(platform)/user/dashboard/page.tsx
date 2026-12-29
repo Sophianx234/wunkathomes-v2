@@ -94,6 +94,47 @@ export default async function DashboardPage() {
       );
     }
 
+    const expiredLease = await Lease.findOne({
+      userId: session.userId,
+      status: "Expired",
+    })
+      .populate({ path: "listingId", select: "title slug" })
+      .sort({ updatedAt: -1 })
+      .lean();
+
+    if (expiredLease) {
+      const propertyTitle = (expiredLease.listingId as any)?.title || "your previous stay";
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 p-6">
+          <div className="max-w-md w-full bg-white border border-zinc-200/80 rounded-2xl p-6 md:p-8 shadow-xs space-y-4 text-center">
+            <div className="w-11 h-11 rounded-xl bg-zinc-100 border border-zinc-200/80 text-zinc-700 flex items-center justify-center mx-auto font-semibold text-sm">
+              Ended
+            </div>
+            <h1 className="text-lg font-semibold text-zinc-900">
+              Stay Completed
+            </h1>
+            <p className="text-sm text-zinc-600 leading-relaxed">
+              Your tenancy at <span className="font-medium text-zinc-900">{propertyTitle}</span> has ended and room access has been closed. You can review past receipts and lease records in your history.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <Link
+                href="/user/history"
+                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
+              >
+                View Stay History
+              </Link>
+              <Link
+                href="/explore"
+                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
+              >
+                Explore Properties
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 text-zinc-500 font-bold uppercase tracking-widest text-sm">
         <div className="text-center space-y-4">

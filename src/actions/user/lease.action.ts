@@ -157,20 +157,12 @@ export async function submitNoticeToVacate(rawLeaseId: string, rawMoveOutDate?: 
       };
     }
 
-    const dbSession = await mongoose.startSession();
-    await dbSession.withTransaction(async () => {
-      lease.intentToVacate = true;
-      lease.moveOutDate = moveOutDate ? new Date(moveOutDate) : lease.endDate;
-      lease.vacateReason = vacateReason || "Not provided";
-      await lease.save({ session: dbSession });
-
-      await Listing.findByIdAndUpdate(
-        lease.listingId._id,
-        { status: "Available" },
-        { session: dbSession },
-      );
-    });
-    await dbSession.endSession();
+    // Keep Listing.status as "Rented" until admin processes move-out (processMoveOutAction)
+    // or the post-grace cron expires the lease, preventing double-booking while still occupied.
+    lease.intentToVacate = true;
+    lease.moveOutDate = moveOutDate ? new Date(moveOutDate) : lease.endDate;
+    lease.vacateReason = vacateReason || "Not provided";
+    await lease.save();
 
     if (lease.userId?.email && lease.listingId?.title) {
       sendEmail({
@@ -192,6 +184,7 @@ export async function submitNoticeToVacate(rawLeaseId: string, rawMoveOutDate?: 
 
     revalidatePath("/user/dashboard");
     revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
 
     return {
       success: true,
