@@ -6,12 +6,10 @@ import {
   MoreHorizontalIcon,
   Calendar01Icon,
   Clock01Icon,
-  LinkSquare01Icon,
   BedSingle01Icon,
   Bathtub01Icon,
   Maximize01Icon,
   Search01Icon,
-  FilterIcon,
   Loading03Icon,
   Building03Icon,
 } from "@hugeicons/core-free-icons";
@@ -19,7 +17,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
@@ -42,7 +39,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
@@ -65,6 +68,8 @@ type TourStatus =
   | "No_Show"
   | "Converted";
 
+type TourTab = "active" | "pending" | "confirmed" | "history" | "all";
+
 export interface TourRecord {
   id: string;
   phoneNumber: string;
@@ -83,22 +88,19 @@ export interface TourRecord {
   };
 }
 
-// --- HELPER FUNCTIONS ---
 const formatRelativeDate = (dateString: string) => {
   const date = new Date(dateString);
   const today = new Date();
   const tomorrow = new Date();
   tomorrow.setDate(today.getDate() + 1);
 
-  const formattedDate = date.toLocaleDateString("en-US", {
+  const formattedDate = date.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  if (date.toDateString() === today.toDateString())
-    return `Today, ${formattedDate}`;
-  if (date.toDateString() === tomorrow.toDateString())
-    return `Tomorrow, ${formattedDate}`;
+  if (date.toDateString() === today.toDateString()) return `Today, ${formattedDate}`;
+  if (date.toDateString() === tomorrow.toDateString()) return `Tomorrow, ${formattedDate}`;
   return formattedDate;
 };
 
@@ -110,17 +112,15 @@ const formatTime = (dateString: string) => {
   });
 };
 
-
-// REFINED INDUSTRY-STANDARD MONOCHROMATIC BADGES
 const getStatusBadge = (status: TourStatus) => {
-  const styles = {
-    Pending_Time: "bg-zinc-100/50 text-zinc-600 ring-1 ring-zinc-200",
-    Confirmed: "bg-zinc-900 text-zinc-50 ring-1 ring-zinc-950",
-    Completed: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/50",
-    No_Show: "bg-zinc-50 text-zinc-700 ring-1 ring-zinc-200/50",
-    Converted: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/50",
+  const styles: Record<TourStatus, string> = {
+    Pending_Time: "bg-amber-50 text-amber-700 border border-amber-200/70",
+    Confirmed: "bg-blue-50 text-blue-700 border border-blue-200/70",
+    Completed: "bg-emerald-50 text-emerald-700 border border-emerald-200/70",
+    No_Show: "bg-rose-50 text-rose-700 border border-rose-200/70",
+    Converted: "bg-zinc-900 text-white border border-zinc-900",
   };
-  return styles[status] || "bg-zinc-100/50 text-zinc-600";
+  return styles[status] || "bg-zinc-100 text-zinc-600 border-zinc-200";
 };
 
 const getStatusLabel = (status: TourStatus) => {
@@ -128,7 +128,6 @@ const getStatusLabel = (status: TourStatus) => {
   return status.replace("_", " ");
 };
 
-// --- ISOLATED NOTES EDITOR ---
 function AdminNotesEditor({
   initialNotes,
   onSave,
@@ -145,57 +144,48 @@ function AdminNotesEditor({
   }, [initialNotes]);
 
   return (
-    <section>
-      <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-        Admin Notes
-      </h3>
+    <div className="space-y-2.5">
+      <label className="text-xs font-medium text-zinc-700 block">Admin Notes</label>
       <Textarea
-        placeholder="Log feedback, negotiation details, or specific client requests..."
+        placeholder="Log feedback, negotiation details, or client requests..."
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
-        className="text-[13px] min-h-[120px] resize-none focus-visible:ring-zinc-500/20 focus-visible:border-zinc-500 bg-white"
+        className="text-xs min-h-[110px] resize-none bg-white border-zinc-200"
       />
-      <div className="flex justify-end mt-3">
+      <div className="flex justify-end">
         <Button
           size="sm"
-          variant="ghost"
           disabled={isPending}
           onClick={() => onSave(notes)}
-          className="h-8 text-[11px] bg-black text-white rounded-md hover:bg-zinc-800 transition-all"
+          className="h-8 text-xs bg-zinc-900 text-white hover:bg-zinc-800"
         >
           {isPending ? "Saving..." : "Save Notes"}
         </Button>
       </div>
-    </section>
+    </div>
   );
 }
 
-// --- MAIN COMPONENT ---
-export default function TourTable({
-  initialTours,
-}: {
-  initialTours: TourRecord[];
-}) {
+export default function TourTable({ initialTours }: { initialTours: TourRecord[] }) {
   const [tours, setTours] = useState<TourRecord[]>(initialTours);
 
   useEffect(() => {
     setTours(initialTours);
   }, [initialTours]);
 
-  // Tab & Filter States
-  const [activeTab, setActiveTab] = useState<"active" | "history">("active");
+  const [activeTab, setActiveTab] = useState<TourTab>("active");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | TourStatus>("all");
 
-  // Sheet & Dialog States
   const [selectedTour, setSelectedTour] = useState<TourRecord | null>(null);
   const [sheetStatus, setSheetStatus] = useState<TourStatus>("Pending_Time");
   const [isPending, startTransition] = useTransition();
-  const [pendingStatusChange, setPendingStatusChange] = useState<TourStatus | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    tour: TourRecord;
+    status: TourStatus;
+  } | null>(null);
 
-  // Reset filters when switching tabs
   useEffect(() => {
-    setSearchQuery("");
     setStatusFilter("all");
   }, [activeTab]);
 
@@ -204,34 +194,31 @@ export default function TourTable({
     setSheetStatus(tour.status);
   };
 
-  // Triggers the Shadcn Confirmation Dialog
-  const requestStatusChange = (newStatus: TourStatus) => {
-    if (!selectedTour || newStatus === sheetStatus) return;
-    setPendingStatusChange(newStatus);
+  const requestStatusChange = (tour: TourRecord, newStatus: TourStatus) => {
+    if (newStatus === tour.status) return;
+    setPendingStatusChange({ tour, status: newStatus });
   };
 
-  // Executes the confirmed change
   const confirmStatusChange = () => {
-    if (!selectedTour || !pendingStatusChange) return;
-
-    const newStatus = pendingStatusChange;
-    setSheetStatus(newStatus);
+    if (!pendingStatusChange) return;
+    const { tour, status: newStatus } = pendingStatusChange;
 
     startTransition(async () => {
-      const res = await updateTourAction(selectedTour.id, {
-        status: newStatus,
-      });
+      const res = await updateTourAction(tour.id, { status: newStatus });
       if (res.success) {
-        toast.success("Status updated successfully!");
+        toast.success("Tour status updated.");
         setTours((prev) =>
-          prev.map((t) =>
-            t.id === selectedTour.id ? { ...t, status: newStatus } : t,
-          ),
+          prev.map((t) => (t.id === tour.id ? { ...t, status: newStatus } : t))
         );
-        setSelectedTour({ ...selectedTour, status: newStatus });
+        if (selectedTour?.id === tour.id) {
+          setSelectedTour({ ...tour, status: newStatus });
+          setSheetStatus(newStatus);
+        }
       } else {
         toast.error("Failed to update status.");
-        setSheetStatus(selectedTour.status); // Revert UI on failure
+        if (selectedTour?.id === tour.id) {
+          setSheetStatus(tour.status);
+        }
       }
       setPendingStatusChange(null);
     });
@@ -242,11 +229,9 @@ export default function TourTable({
     startTransition(async () => {
       const res = await updateTourAction(selectedTour.id, { notes: newNotes });
       if (res.success) {
-        toast.success("Notes saved successfully!");
+        toast.success("Notes saved.");
         setTours((prev) =>
-          prev.map((t) =>
-            t.id === selectedTour.id ? { ...t, notes: newNotes } : t,
-          ),
+          prev.map((t) => (t.id === selectedTour.id ? { ...t, notes: newNotes } : t))
         );
         setSelectedTour({ ...selectedTour, notes: newNotes });
       } else {
@@ -255,233 +240,290 @@ export default function TourTable({
     });
   };
 
-  const tabData = useMemo(() => {
-    return tours.filter((tour) => {
-      if (activeTab === "active") {
-        return ["Pending_Time", "Confirmed"].includes(tour.status);
-      } else {
-        return ["Completed", "No_Show", "Converted"].includes(tour.status);
-      }
-    });
-  }, [tours, activeTab]);
-
-  const availableStatuses = useMemo(() => {
-    const statuses = new Set<TourStatus>();
-    tabData.forEach((tour) => statuses.add(tour.status));
-    return Array.from(statuses);
-  }, [tabData]);
+  const counts = useMemo(() => {
+    return {
+      active: tours.filter((t) => ["Pending_Time", "Confirmed"].includes(t.status)).length,
+      pending: tours.filter((t) => t.status === "Pending_Time").length,
+      confirmed: tours.filter((t) => t.status === "Confirmed").length,
+      history: tours.filter((t) => ["Completed", "No_Show", "Converted"].includes(t.status))
+        .length,
+      converted: tours.filter((t) => t.status === "Converted").length,
+      all: tours.length,
+    };
+  }, [tours]);
 
   const filteredData = useMemo(() => {
-    return tabData.filter((tour) => {
-      const matchesStatus =
-        statusFilter === "all" || tour.status === statusFilter;
-      const searchLower = searchQuery.toLowerCase();
+    return tours.filter((tour) => {
+      const matchesTab =
+        activeTab === "all"
+          ? true
+          : activeTab === "active"
+            ? ["Pending_Time", "Confirmed"].includes(tour.status)
+            : activeTab === "pending"
+              ? tour.status === "Pending_Time"
+              : activeTab === "confirmed"
+                ? tour.status === "Confirmed"
+                : ["Completed", "No_Show", "Converted"].includes(tour.status);
+
+      const matchesStatus = statusFilter === "all" || tour.status === statusFilter;
+      const q = searchQuery.toLowerCase();
       const matchesSearch =
-        tour.phoneNumber.includes(searchQuery) ||
-        tour.listing.property.location.toLowerCase().includes(searchLower) ||
-        tour.listing.title.toLowerCase().includes(searchLower);
+        !q ||
+        tour.phoneNumber.toLowerCase().includes(q) ||
+        tour.listing.property.location.toLowerCase().includes(q) ||
+        tour.listing.title.toLowerCase().includes(q);
 
-      return matchesStatus && matchesSearch;
+      return matchesTab && matchesStatus && matchesSearch;
     });
-  }, [tabData, searchQuery, statusFilter]);
-
-  const activeCount = tours.filter((t) =>
-    ["Pending_Time", "Confirmed"].includes(t.status),
-  ).length;
+  }, [tours, activeTab, searchQuery, statusFilter]);
 
   return (
-    <div className="space-y-6">
-      {/* PAGE HEADER & TABS */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200/60 pb-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-black text-zinc-900 tracking-tight uppercase">
-            Tour Management
+    <div className="space-y-5">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+            Property Tours
           </h1>
-          {activeCount > 0 && activeTab === "active" && (
-            <Badge
-              variant="secondary"
-              className="bg-black text-white hover:bg-zinc-800 text-[11px] px-2 h-5 flex items-center justify-center rounded-sm"
-            >
-              {activeCount} Active
-            </Badge>
-          )}
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Confirm viewing requests, track attendance, and convert leads into tenants.
+          </p>
         </div>
-
-        <Tabs
-          value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "active" | "history")}
-          className="w-full md:w-auto"
-        >
-          <TabsList className="h-9 bg-zinc-100/50 border border-zinc-200/60 p-0.5 rounded-lg">
-            <TabsTrigger
-              value="active"
-              className="text-[13px] font-medium data-[state=active]:bg-white  rounded-md px-4"
-            >
-              Active Leads
-            </TabsTrigger>
-            <TabsTrigger
-              value="history"
-              className="text-[13px] font-medium data-[state=active]:bg-white  rounded-md px-4"
-            >
-              Tour History
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {counts.pending > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("pending")}
+            className="h-8 text-xs font-medium border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 self-start sm:self-auto"
+          >
+            {counts.pending} Pending Confirmation
+          </Button>
+        )}
       </div>
 
-      {/* DYNAMIC FILTER BAR */}
-      <section className="flex flex-col xl:flex-row items-center gap-4 bg-white p-1.5 border border-zinc-200/60 rounded-lg w-full">
-        <div className="relative flex-1 w-full">
-          <HugeiconsIcon
-            icon={Search01Icon}
-            size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-          />
-          <Input
-            placeholder="Search by phone, location, or property..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none placeholder:text-zinc-400"
-          />
+      {/* KPI STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Upcoming Tours</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">{counts.active}</p>
         </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Pending Confirmation</p>
+          <p className="text-xl font-semibold text-amber-700 tabular-nums mt-0.5">{counts.pending}</p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Confirmed</p>
+          <p className="text-xl font-semibold text-blue-700 tabular-nums mt-0.5">{counts.confirmed}</p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Converted</p>
+          <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">{counts.converted}</p>
+        </div>
+      </div>
 
-        <div className="h-4 w-px bg-zinc-200 hidden xl:block" />
+      {/* TABS + SEARCH + TABLE */}
+      <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TourTab)}>
+            <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+              <TabsTrigger value="active" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Upcoming ({counts.active})
+              </TabsTrigger>
+              <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Pending ({counts.pending})
+              </TabsTrigger>
+              <TabsTrigger value="confirmed" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Confirmed ({counts.confirmed})
+              </TabsTrigger>
+              <TabsTrigger value="history" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                History ({counts.history})
+              </TabsTrigger>
+              <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                All ({counts.all})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full xl:w-auto px-2 pb-1 xl:pb-0">
-          <Select
-            value={statusFilter}
-            onValueChange={(val) => setStatusFilter(val as any)}
-          >
-            <SelectTrigger className="w-full md:w-[160px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-              <SelectValue placeholder="Filter by Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              {availableStatuses.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {getStatusLabel(status)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div className="relative flex-1 sm:w-64">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <Input
+                placeholder="Search phone, property, or area..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+              />
+            </div>
 
-          <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => setStatusFilter(val as "all" | TourStatus)}
+            >
+              <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="Pending_Time">Pending</SelectItem>
+                <SelectItem value="Confirmed">Confirmed</SelectItem>
+                <SelectItem value="Completed">Completed</SelectItem>
+                <SelectItem value="No_Show">No Show</SelectItem>
+                <SelectItem value="Converted">Converted</SelectItem>
+              </SelectContent>
+            </Select>
 
-          <div className="hidden md:flex items-center gap-2 pl-1 pr-2">
-            <span className="text-[18px] font-semibold tracking-tighter text-zinc-900 leading-none font-tabular-nums">
-              {filteredData.length}
-            </span>
-            <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-tight">
-              Records
-            </span>
+            {(searchQuery || statusFilter !== "all") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                }}
+                className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
+              >
+                Reset
+              </Button>
+            )}
           </div>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setSearchQuery("");
-              setStatusFilter("all");
-            }}
-            className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 shrink-0 ml-auto md:ml-0 rounded-md"
-          >
-            <HugeiconsIcon icon={FilterIcon} size={14} />
-          </Button>
         </div>
-      </section>
 
-      {/* DATA TABLE */}
-      <div className="bg-white border border-zinc-200/60 rounded-lg overflow-hidden">
         <Table>
-          <TableHeader className="bg-zinc-50/30">
-            <TableRow className="border-zinc-200/60">
-              <TableHead className="font-medium text-zinc-500 text-xs h-10 w-[200px]">
-                Date & Time
-              </TableHead>
-              <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                Lead Contact
-              </TableHead>
-              <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                Property
-              </TableHead>
-              <TableHead className="font-medium text-zinc-500 text-xs h-10">
-                Status
-              </TableHead>
-              <TableHead className="text-right w-[140px]"></TableHead>
+          <TableHeader className="bg-zinc-50/60">
+            <TableRow className="border-zinc-200/70 hover:bg-transparent">
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Prospect</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Property</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Schedule</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredData.map((tour) => (
               <TableRow
                 key={tour.id}
-                className="group border-zinc-200/60 hover:bg-zinc-50/50 cursor-pointer transition-colors"
+                className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
                 onClick={() => handleOpenSheet(tour)}
               >
                 <TableCell className="py-3 align-middle">
-                  <div className="flex flex-col">
-                    <span className="text-[13px] font-semibold text-zinc-900 tracking-tight">
-                      {formatRelativeDate(tour.scheduledDate)}
-                    </span>
-                    <span className="text-[11px] text-zinc-500 mt-0.5 flex items-center gap-1">
-                      <HugeiconsIcon icon={Clock01Icon} size={10} />
-                      {tour.confirmedTime || formatTime(tour.scheduledDate)}
-                    </span>
-                  </div>
+                  <p className="text-xs font-semibold font-mono text-zinc-900">
+                    {tour.phoneNumber}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[180px]">
+                    {tour.notes ? tour.notes : "No notes added"}
+                  </p>
                 </TableCell>
-                <TableCell
-                  className="py-3 align-middle"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-mono font-medium text-zinc-800 tracking-tight">
-                      {tour.phoneNumber}
-                    </span>
-                  </div>
-                </TableCell>
+
                 <TableCell className="py-3 align-middle">
-                  <div className="flex flex-col">
-                    <span className="text-[13px] font-medium text-zinc-900 leading-tight">
-                      {tour.listing.property.propertyName ||
-                        tour.listing.property.location}
-                    </span>
-                    <span className="text-[11px] text-zinc-500 mt-0.5 truncate max-w-[200px]">
-                      {tour.listing.title}
-                    </span>
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-md overflow-hidden border border-zinc-200/70 bg-zinc-50 shrink-0 flex items-center justify-center">
+                      {tour.listing.image ? (
+                        <img
+                          src={tour.listing.image}
+                          alt={tour.listing.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <HugeiconsIcon icon={Building03Icon} size={14} className="text-zinc-300" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-zinc-900 truncate max-w-[220px]">
+                        {tour.listing.title}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 truncate max-w-[220px]">
+                        {tour.listing.property.location}
+                      </p>
+                    </div>
                   </div>
                 </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <p className="text-xs font-medium text-zinc-900">
+                    {formatRelativeDate(tour.scheduledDate)}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 font-mono mt-0.5">
+                    {tour.confirmedTime || formatTime(tour.scheduledDate)}
+                  </p>
+                </TableCell>
+
                 <TableCell className="py-3 align-middle">
                   <Badge
                     variant="outline"
-                    className={`px-2 py-0 border-0 rounded text-[10px] uppercase tracking-wider font-bold h-5 ${getStatusBadge(tour.status)}`}
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                      tour.status
+                    )}`}
                   >
                     {getStatusLabel(tour.status)}
                   </Badge>
                 </TableCell>
+
                 <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-md text-zinc-500 hover:text-zinc-900">
-                        <HugeiconsIcon icon={MoreHorizontalIcon} size={16} />
+                  <div className="inline-flex items-center gap-1.5 justify-end">
+                    {tour.status === "Pending_Time" ? (
+                      <Button
+                        size="sm"
+                        onClick={() => requestStatusChange(tour, "Confirmed")}
+                        className="h-7 px-2.5 text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-white rounded-md"
+                      >
+                        Confirm
                       </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleOpenSheet(tour)}>
-                        {activeTab === "active" ? "View Detail" : "View Details"}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                    ) : tour.status === "Confirmed" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => requestStatusChange(tour, "Completed")}
+                        className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                      >
+                        Complete
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenSheet(tour)}
+                        className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                      >
+                        Inspect
+                      </Button>
+                    )}
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-zinc-400 hover:text-zinc-900 rounded-md"
+                        >
+                          <HugeiconsIcon icon={MoreHorizontalIcon} size={15} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40 text-xs">
+                        <DropdownMenuItem onClick={() => handleOpenSheet(tour)} className="cursor-pointer">
+                          View Details &amp; Notes
+                        </DropdownMenuItem>
+                        {tour.listing.slug && (
+                          <DropdownMenuItem asChild className="cursor-pointer">
+                            <Link href={`/admin/properties/${tour.listing.slug}`}>
+                              View Property
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
 
             {filteredData.length === 0 && (
               <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className="h-32 text-center text-zinc-500 text-sm"
-                >
-                  {activeTab === "active"
-                    ? "No active leads match the current filters."
-                    : "No history found."}
+                <TableCell colSpan={5} className="h-32 text-center text-zinc-500 text-xs">
+                  No tours match the current filter.
                 </TableCell>
               </TableRow>
             )}
@@ -489,116 +531,108 @@ export default function TourTable({
         </Table>
       </div>
 
-      {/* INDUSTRY STANDARD CRM SHEET */}
-      <Dialog
-        open={!!selectedTour}
-        onOpenChange={(open) => !open && setSelectedTour(null)}
-      >
-        <DialogContent className="w-full sm:max-w-xl md:max-w-2xl p-0 bg-white border border-slate-200/80 flex flex-col font-sans rounded-lg max-h-[85vh] overflow-hidden">
+      {/* RIGHT-HAND INSPECTOR DRAWER */}
+      <Sheet open={!!selectedTour} onOpenChange={(open) => !open && setSelectedTour(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans"
+        >
           {selectedTour && (
             <>
-              {/* Header Profile Section */}
-              <div className="px-6 py-8 border-b border-zinc-200/60 bg-zinc-50/30">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-4">
-                    
-                    <div className="flex flex-col pt-1">
-                      <h2 className="text-lg font-semibold tracking-tight text-zinc-900 font-mono leading-none">
-                        {selectedTour.phoneNumber}
-                      </h2>
-                      <div className="flex items-center gap-2 mt-3">
-                        <span className="text-[13px] text-zinc-500 flex items-center gap-1.5 font-medium">
-                          <HugeiconsIcon icon={Calendar01Icon} size={13} />
-                          {formatRelativeDate(selectedTour.scheduledDate)}
-                        </span>
-                        <span className="text-zinc-300">•</span>
-                        <span className="text-[13px] text-zinc-500 flex items-center gap-1.5 font-mono">
-                          <HugeiconsIcon icon={Clock01Icon} size={13} />
-                          {selectedTour.confirmedTime || formatTime(selectedTour.scheduledDate)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-2">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <SheetTitle className="text-base font-semibold font-mono text-zinc-900">
+                    {selectedTour.phoneNumber}
+                  </SheetTitle>
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                      selectedTour.status
+                    )}`}
+                  >
+                    {getStatusLabel(selectedTour.status)}
+                  </Badge>
                 </div>
-              </div>
+                <SheetDescription className="flex items-center gap-2 text-xs text-zinc-500">
+                  <span className="inline-flex items-center gap-1">
+                    <HugeiconsIcon icon={Calendar01Icon} size={13} />
+                    {formatRelativeDate(selectedTour.scheduledDate)}
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <HugeiconsIcon icon={Clock01Icon} size={13} />
+                    {selectedTour.confirmedTime || formatTime(selectedTour.scheduledDate)}
+                  </span>
+                </SheetDescription>
+              </SheetHeader>
 
-              {/* Scrollable Data Body */}
-              <div className="flex-1 overflow-y-auto px-6 py-8 space-y-10">
-                
-                {/* 1. Scheduled Property Context Card */}
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-                       Property
-                    </h3>
-                    <Badge variant="outline" className={`px-2 py-0 border-0 rounded text-[9px] uppercase tracking-wider font-bold h-5 ${getStatusBadge(selectedTour.status)}`}>
-                      {getStatusLabel(selectedTour.status)}
-                    </Badge>
-                  </div>
-                  
-                  <div className="rounded-lg border border-zinc-200/60 overflow-hidden">
-                    <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                      <div className="h-12 w-12 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/60">
-                        {selectedTour.listing.image ? (
-                          <img src={selectedTour.listing.image} alt="Property" className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <HugeiconsIcon icon={Building03Icon} size={16} className="text-zinc-300"/>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-col justify-center">
-                        <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
-                          {selectedTour.listing.title}
-                        </h4>
-                        <p className="text-[12px] text-zinc-500 mt-0.5 truncate">
-                          {selectedTour.listing.property.propertyName || selectedTour.listing.property.location}
-                        </p>
-                      </div>
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {/* PROPERTY CARD */}
+                <div className="rounded-lg border border-zinc-200/80 overflow-hidden bg-white">
+                  <div className="p-4 bg-zinc-50/60 flex items-center gap-3 border-b border-zinc-200/70">
+                    <div className="h-11 w-11 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/80 flex items-center justify-center">
+                      {selectedTour.listing.image ? (
+                        <img
+                          src={selectedTour.listing.image}
+                          alt="Property"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <HugeiconsIcon icon={Building03Icon} size={16} className="text-zinc-300" />
+                      )}
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px]">
-                      <div>
-                        <dt className="text-zinc-500 mb-1">Pricing</dt>
-                        <dd className="font-medium text-zinc-900 font-tabular-nums">{formatCurrency(selectedTour.listing.price).replace("GH", "")}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-zinc-500 mb-1">Asset Type</dt>
-                        <dd className="font-medium text-zinc-900 capitalize">{selectedTour.listing.property.propertyType.replace("_", " ")}</dd>
-                      </div>
-                      <div className="col-span-2">
-                        <dt className="text-zinc-500 mb-1.5">Configurations</dt>
-                        <dd className="flex items-center gap-4 text-zinc-700 font-medium">
-                          <span className="flex items-center gap-1.5">
-                            <HugeiconsIcon icon={BedSingle01Icon} size={14} className="text-zinc-400" />
-                            {selectedTour.listing.features.bedrooms} Bed
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <HugeiconsIcon icon={Bathtub01Icon} size={14} className="text-zinc-400" />
-                            {selectedTour.listing.features.bathrooms} Bath
-                          </span>
-                          {selectedTour.listing.features.sizeSqm > 0 && (
-                            <span className="flex items-center gap-1.5">
-                              <HugeiconsIcon icon={Maximize01Icon} size={14} className="text-zinc-400" />
-                              {selectedTour.listing.features.sizeSqm} sqm
-                            </span>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-semibold text-zinc-900 truncate">
+                        {selectedTour.listing.title}
+                      </h4>
+                      <p className="text-xs text-zinc-500 truncate">
+                        {selectedTour.listing.property.propertyName ||
+                          selectedTour.listing.property.location}
+                      </p>
+                    </div>
                   </div>
-                </section>
 
-                {/* 2. Status Pipeline */}
-                <section>
-                  <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-                    Tour Status
-                  </h3>
+                  <dl className="grid grid-cols-2 gap-4 p-4 text-xs">
+                    <div>
+                      <dt className="text-zinc-500">Pricing</dt>
+                      <dd className="font-semibold text-zinc-900 tabular-nums mt-0.5">
+                        {formatCurrency(selectedTour.listing.price)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-zinc-500">Asset Type</dt>
+                      <dd className="font-medium text-zinc-900 capitalize mt-0.5">
+                        {selectedTour.listing.property.propertyType.replace("_", " ")}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 flex items-center gap-4 text-zinc-600 pt-1 border-t border-zinc-100">
+                      <span className="inline-flex items-center gap-1.5">
+                        <HugeiconsIcon icon={BedSingle01Icon} size={14} className="text-zinc-400" />
+                        {selectedTour.listing.features.bedrooms} Bed
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <HugeiconsIcon icon={Bathtub01Icon} size={14} className="text-zinc-400" />
+                        {selectedTour.listing.features.bathrooms} Bath
+                      </span>
+                      {selectedTour.listing.features.sizeSqm > 0 && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <HugeiconsIcon icon={Maximize01Icon} size={14} className="text-zinc-400" />
+                          {selectedTour.listing.features.sizeSqm} sqm
+                        </span>
+                      )}
+                    </div>
+                  </dl>
+                </div>
+
+                {/* STATUS PIPELINE */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-700 block">Tour Status</label>
                   <Select
                     disabled={isPending}
                     value={sheetStatus}
-                    onValueChange={(val) => requestStatusChange(val as TourStatus)}
+                    onValueChange={(val) => requestStatusChange(selectedTour, val as TourStatus)}
                   >
-                    <SelectTrigger className="w-full h-10 rounded-sm border-zinc-200/60 bg-zinc-50/50 focus:ring-zinc-500/20 text-[13px] font-medium">
+                    <SelectTrigger className="w-full h-9 text-xs bg-white border-zinc-200">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -611,15 +645,15 @@ export default function TourTable({
                           "Converted",
                         ] as TourStatus[]
                       ).map((status) => (
-                        <SelectItem key={status} value={status} className="text-[13px]">
+                        <SelectItem key={status} value={status} className="text-xs">
                           {getStatusLabel(status)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                </section>
+                </div>
 
-                {/* 3. Notes Section */}
+                {/* NOTES */}
                 <AdminNotesEditor
                   initialNotes={selectedTour.notes}
                   onSave={handleSaveNotes}
@@ -627,64 +661,58 @@ export default function TourTable({
                 />
               </div>
 
-              {/* Fixed Bottom Action Bar */}
-              <div className="p-4 border-t border-zinc-200/60 flex items-center justify-between bg-white">
-              <div></div>
-                <Link href={`/admin/properties/${selectedTour.listing.slug}`} target="_blank">
-                  <Button
-                    variant="outline"
-                    className="h-10  text-[12px] bg-black text-white font-medium border-zinc-200/60  rounded-lg flex  items-center justify-center gap-2"
-                  >
-                    View Property 
-                  </Button>
-                </Link>
+              <div className="p-4 border-t border-zinc-200/80 flex items-center justify-end bg-zinc-50/50">
+                {selectedTour.listing.slug && (
+                  <Link href={`/admin/properties/${selectedTour.listing.slug}`} target="_blank">
+                    <Button size="sm" className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white">
+                      View Property
+                    </Button>
+                  </Link>
+                )}
               </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* SHADCN CONFIRMATION DIALOG FOR STATUS CHANGES */}
+      {/* STATUS CONFIRMATION DIALOG */}
       <AlertDialog
         open={!!pendingStatusChange}
         onOpenChange={(open) => !open && setPendingStatusChange(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-lg font-semibold tracking-tight text-zinc-900">
+            <AlertDialogTitle className="text-base font-semibold text-zinc-900">
               Confirm Status Update
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-[13px] text-zinc-500 leading-relaxed mt-2">
-              Are you sure you want to transition this tour to{" "}
-              <span className="font-bold text-zinc-900">
-                {pendingStatusChange ? getStatusLabel(pendingStatusChange) : ""}
-              </span>
-              ? This action updates the system immediately.
+            <AlertDialogDescription className="text-xs text-zinc-500 leading-relaxed">
+              Update tour for{" "}
+              <strong className="text-zinc-900 font-mono">
+                {pendingStatusChange?.tour.phoneNumber}
+              </strong>{" "}
+              to{" "}
+              <strong className="text-zinc-900">
+                {pendingStatusChange ? getStatusLabel(pendingStatusChange.status) : ""}
+              </strong>
+              ?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="mt-6 gap-2 sm:gap-0">
-            <AlertDialogCancel
-              disabled={isPending}
-              className="h-9 px-4 text-[12px] font-medium border-zinc-200/60 hover:bg-zinc-50 rounded-lg m-0"
-            >
+          <AlertDialogFooter className="mt-4 gap-2 sm:gap-0">
+            <AlertDialogCancel disabled={isPending} className="h-8 text-xs">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmStatusChange}
               disabled={isPending}
-              className="h-9 px-4 text-[12px] font-medium rounded-lg m-0 bg-black text-white hover:bg-zinc-800"
+              className="h-8 text-xs bg-zinc-900 text-white hover:bg-zinc-800"
             >
               {isPending ? (
                 <>
-                  <HugeiconsIcon
-                    icon={Loading03Icon}
-                    className="animate-spin mr-2"
-                    size={14}
-                  />{" "}
+                  <HugeiconsIcon icon={Loading03Icon} className="animate-spin mr-1.5" size={13} />
                   Saving...
                 </>
               ) : (
-                "Confirm Transition"
+                "Confirm Update"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -693,4 +721,3 @@ export default function TourTable({
     </div>
   );
 }
-
