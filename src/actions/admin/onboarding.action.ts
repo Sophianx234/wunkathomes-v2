@@ -44,26 +44,40 @@ export async function activateLeaseAndGeneratePin(rawLeaseId: string) {
 
     await connectToDatabase();
 
-    // Cryptographically secure PIN generation (Zero-Trust over Math.random)
-    const generatedPin = Array.from(crypto.getRandomValues(new Uint8Array(6)))
-      .map(n => (n % 10).toString())
-      .join('');
-
-    const updatedLease = await Lease.findByIdAndUpdate(
-      leaseId, 
-      {
-        status: 'Active',
-        smartLockPin: generatedPin
-      }, 
-      { new: true }
-    )
-    .select('+smartLockPin')
-    .populate('userId', 'email name') 
-    .populate('listingId', 'title');  
+    const updatedLease = await Lease.findById(leaseId)
+      .populate('userId', 'email name') 
+      .populate('listingId', 'title propertyId');  
 
     if (!updatedLease) {
       return { success: false, error: "Lease not found." };
     }
+
+    let finalPin = "";
+    const SmartLock = (await import("@/models/smartlock")).default;
+    const lock =
+      (await SmartLock.findOne({ listingId: updatedLease.listingId?._id })) ||
+      (updatedLease.listingId?.propertyId
+        ? await SmartLock.findOne({ propertyId: updatedLease.listingId.propertyId, listingId: null })
+        : null);
+
+    if (lock?.tuyaDeviceId) {
+      const { resetTenantPinAction } = await import("./smartlock.action");
+      const pinRes = await resetTenantPinAction(lock.tuyaDeviceId, leaseId, false);
+      if (pinRes.success && pinRes.pin) {
+        finalPin = pinRes.pin;
+      }
+    }
+
+    if (!finalPin) {
+      finalPin = Array.from(crypto.getRandomValues(new Uint8Array(6)))
+        .map(n => (n % 10).toString())
+        .join('');
+    }
+
+    await Lease.findByIdAndUpdate(leaseId, {
+      status: 'Active',
+      smartLockPin: finalPin,
+    });
 
     const targetEmail = updatedLease.userId?.email;
     const propertyTitle = updatedLease.listingId?.title;
@@ -73,15 +87,16 @@ export async function activateLeaseAndGeneratePin(rawLeaseId: string) {
         to: targetEmail,
         subject: `Lease Active: ${propertyTitle}`,
         react: React.createElement(LeaseActivationEmail, { 
-          pin: generatedPin, 
+          pin: finalPin, 
           propertyTitle: propertyTitle,
           userName: updatedLease.userId?.name,
         })
       });
     }
 
-    revalidatePath("/admin/activations");
-    return { success: true, pin: generatedPin, message: "PIN synced and lease activated." };
+    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
+    return { success: true, pin: finalPin, message: "PIN synced and lease activated." };
 
   } catch (error: any) {
     console.error(`[SECURITY LOG] Activate Lease Failed (Admin: ${session?.userId}):`, error.message);
@@ -144,7 +159,8 @@ export async function approveTenantPaperwork(rawLeaseId: string, rawUserId: stri
       })
     });
 
-    revalidatePath("/admin/activations");
+    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
     return { success: true, message: "Legal paperwork approved successfully." };
 
   } catch (error: any) {
@@ -212,7 +228,8 @@ export async function rejectTenantPaperwork(rawLeaseId: string, rawUserId: strin
       })
     });
 
-    revalidatePath("/admin/activations");
+    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/overview");
     return { success: true, message: "Paperwork rejected. Tenant will be prompted to resubmit." };
 
   } catch (error: any) {

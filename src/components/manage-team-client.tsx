@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import {
   cancelInvitation,
   inviteTeamMemberAction,
+  removeTeamMemberAction,
+  resendInvitationAction,
   toggleTeamAccountStatus,
   updateTeamMemberRole,
 } from "@/actions/admin/invitation.action";
@@ -246,12 +248,26 @@ export default function ManageTeamClient({ data }: ManageTeamClientProps) {
     });
   };
 
-  const handleRemoveUser = (_userId: string) => {
+  const handleResendInvite = (inviteId: string) => {
     startTransition(async () => {
-      // NOTE: Replace with your actual remove action
-      await new Promise((res) => setTimeout(res, 1000));
-      toast.success("User revoked and removed from team.");
-      setSelectedMember(null);
+      const result = await resendInvitationAction(inviteId);
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.error);
+      }
+    });
+  };
+
+  const handleRemoveUser = (userId: string) => {
+    startTransition(async () => {
+      const result = await removeTeamMemberAction(userId);
+      if (result.success) {
+        toast.success(result.message);
+        setSelectedMember(null);
+      } else {
+        toast.error(result.error);
+      }
     });
   };
 
@@ -593,9 +609,7 @@ export default function ManageTeamClient({ data }: ManageTeamClientProps) {
                           {member.accountStatus === "Pending_Invite" ? (
                             <>
                               <DropdownMenuItem
-                                onClick={() =>
-                                  toast.info("Resend feature coming soon")
-                                }
+                                onClick={() => handleResendInvite(member.id)}
                                 className="text-xs cursor-pointer rounded-md"
                               >
                                 Resend Invitation
@@ -819,7 +833,8 @@ export default function ManageTeamClient({ data }: ManageTeamClientProps) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => toast.info("Resend feature coming soon")}
+                      disabled={isPending}
+                      onClick={() => handleResendInvite(selectedMember.id)}
                       className="h-8 text-xs flex-1"
                     >
                       Resend Invite

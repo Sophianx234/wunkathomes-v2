@@ -153,6 +153,13 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
     const lease = await Lease.findById(rawLeaseId).populate("listingId");
     if (!lease || !lease.listingId) throw new Error("Lease or Listing not found.");
 
+    if (lease.status === "Active") {
+      return { success: false, error: "This lease is already active." };
+    }
+    if (lease.status === "Cancelled" || lease.status === "Expired") {
+      return { success: false, error: `Cannot onboard a ${lease.status.toLowerCase()} lease.` };
+    }
+
     // 3. Process & Verify Payment (Manual Bank/MoMo Amount Confirmation)
     const confirmedAmount = rawAmountPaid ? parseFloat(rawAmountPaid) : undefined;
     const pendingTx = await Transaction.findOne({
@@ -203,7 +210,7 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
 
     if (lock && lock.tuyaDeviceId) {
       const { resetTenantPinAction } = await import("./smartlock.action");
-      const res = await resetTenantPinAction(lock.tuyaDeviceId, rawLeaseId);
+      const res = await resetTenantPinAction(lock.tuyaDeviceId, rawLeaseId, false);
       if (res.success && res.pin) {
         pinStr = res.pin;
       } else {
@@ -230,6 +237,8 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
     revalidatePath("/admin/manage/tenants");
     revalidatePath("/admin/overview");
     revalidatePath("/admin/manage/transactions");
+    revalidatePath("/admin/manage/access-control");
+    revalidatePath("/admin/smartlocks");
     revalidatePath("/user/dashboard");
     revalidatePath("/explore");
 
@@ -401,6 +410,8 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
     revalidatePath("/admin/manage/tenants");
     revalidatePath("/admin/overview");
     revalidatePath("/admin/manage/transactions");
+    revalidatePath("/admin/manage/access-control");
+    revalidatePath("/admin/smartlocks");
     revalidatePath("/user/dashboard");
     revalidatePath("/explore");
     return {
@@ -514,19 +525,22 @@ export async function processMoveOutAction(leaseId: string) {
 
     const lease = await Lease.findById(leaseId).populate("listingId");
     if (!lease) return { success: false, error: "Lease not found." };
+    if (lease.status === "Expired" || lease.status === "Cancelled") {
+      return { success: false, error: `This lease is already ${lease.status.toLowerCase()}.` };
+    }
     
-    // Process Smart Lock if exists
+    // Process Smart Lock if exists (match listing-specific lock first, then property-level unassigned lock)
     let lockProcessed = false;
     if (lease.listingId) {
-      const lock = await SmartLock.findOne({
-        $or: [{ propertyId: lease.listingId.propertyId }, { listingId: lease.listingId._id }],
-      });
+      const lock =
+        (await SmartLock.findOne({ listingId: lease.listingId._id })) ||
+        (lease.listingId.propertyId
+          ? await SmartLock.findOne({ propertyId: lease.listingId.propertyId, listingId: null })
+          : null);
       if (lock && lock.tuyaDeviceId) {
-        const { resetTenantPinAction } = await import("./smartlock.action");
-        // We will call the reset action, but for a true move-out, we ideally want to delete the pin.
-        // For now, reset it so the old PIN is invalidated.
-        await resetTenantPinAction(lock.tuyaDeviceId, leaseId);
-        lockProcessed = true;
+        const { revokeTenantPinAction } = await import("./smartlock.action");
+        const revokeRes = await revokeTenantPinAction(lock.tuyaDeviceId, leaseId);
+        lockProcessed = Boolean(revokeRes.success);
       }
     }
 
@@ -539,9 +553,29 @@ export async function processMoveOutAction(leaseId: string) {
       await Listing.findByIdAndUpdate(lease.listingId._id, { status: "Available" });
     }
 
+    // Notify tenant of completed move-out
+    const tenantUser = await User.findById(lease.userId).select("email name").lean();
+    if (tenantUser?.email) {
+      const React = await import("react");
+      await sendEmail({
+        to: tenantUser.email,
+        subject: `Move-Out Completed: ${lease.listingId?.title || "Your Room"}`,
+        react: React.createElement(TeamUpdateEmail, {
+          userName: tenantUser.name,
+          title: "Move-Out Completed",
+          message: `Your stay at ${lease.listingId?.title || "our property"} has been closed out${lockProcessed ? " and your door access code has been revoked" : ""}. Thank you for staying with WunkatHomes.`,
+        }),
+      }).catch((err) => console.error("Failed to send move-out email:", err));
+    }
+
     const { revalidatePath } = await import("next/cache");
     revalidatePath("/admin/manage/tenants");
-    revalidatePath(`/admin/manage/tenants/${lease.userId}`);
+    revalidatePath("/admin/overview");
+    revalidatePath("/admin/smartlocks");
+    revalidatePath("/admin/manage/access-control");
+    revalidatePath("/admin/manage/access-logs");
+    revalidatePath("/user/dashboard");
+    revalidatePath("/explore");
 
     return { 
       success: true, 

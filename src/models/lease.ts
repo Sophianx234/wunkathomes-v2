@@ -44,6 +44,10 @@ const leaseSchema = new mongoose.Schema({
     type: String,
     select: false, // Security: Never send this to the frontend unless explicitly requested
   },
+  smartLockPinId: {
+    type: String,
+    select: false, // Tuya temp-password ID for clean revocation on reset or move-out
+  },
   
   // ==========================================
   // NEW: DYNAMIC REMINDER MILESTONES

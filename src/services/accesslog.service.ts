@@ -12,6 +12,7 @@ export async function getAccessLogsData() {
     .populate({ path: 'actorId', model: User, select: 'name email phone profilePicture' })
     .populate({ path: 'lockId', model: SmartLock, select: 'tuyaDeviceId status' })
     .sort({ createdAt: -1 })
+    .limit(500)
     .lean();
 
   return rawLogs.map((log: any) => {

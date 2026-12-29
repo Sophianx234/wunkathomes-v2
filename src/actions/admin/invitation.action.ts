@@ -206,6 +206,95 @@ export async function cancelInvitation(rawInvitationId: string) {
   }
 }
 
+// --- RESEND PENDING INVITATION ---
+export async function resendInvitationAction(rawInvitationId: string) {
+  let session;
+  try {
+    session = (await getSession()) as SessionPayload;
+    if (!session?.userId || session.role !== "Admin") throw new Error("Unauthorized");
+
+    const { invitationId } = cancelInviteSchema.parse({ invitationId: rawInvitationId });
+
+    await connectToDatabase();
+    const invitation = await Invitation.findById(invitationId);
+    if (!invitation) {
+      return { success: false, error: "Invitation not found." };
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    invitation.token = token;
+    invitation.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await invitation.save();
+
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.NODE_ENV === "production" ? "https://wunkathomes.com" : "http://localhost:3000");
+
+    await sendEmail({
+      to: invitation.email,
+      subject: "Join the WunkatHomes Team",
+      react: React.createElement(InvitationEmail, {
+        role: invitation.role,
+        inviteLink: `${baseUrl}/accept-invite?token=${token}`,
+      }),
+    });
+
+    revalidatePath("/admin/manage/team");
+    return { success: true, message: `Invitation resent to ${invitation.email}.` };
+  } catch (error: any) {
+    console.error(`[SECURITY LOG] Invite Resend Failed:`, error.message);
+    return { success: false, error: "Failed to resend invitation." };
+  }
+}
+
+// --- REVOKE & REMOVE TEAM MEMBER ---
+export async function removeTeamMemberAction(rawUserId: string) {
+  let session;
+  try {
+    session = (await getSession()) as SessionPayload;
+    if (!session?.userId || session.role !== "Admin") throw new Error("Unauthorized");
+
+    const userId = z
+      .string()
+      .regex(/^[0-9a-fA-F]{24}$/, "Invalid User ID format")
+      .parse(rawUserId);
+
+    if (session.userId === userId) {
+      return { success: false, error: "You cannot remove your own account." };
+    }
+
+    await connectToDatabase();
+    const user = await User.findById(userId);
+    if (!user) {
+      return { success: false, error: "User not found." };
+    }
+    if (!["Admin", "Manager"].includes(user.role)) {
+      return { success: false, error: "Only staff accounts can be removed here." };
+    }
+
+    await User.findByIdAndDelete(userId);
+
+    if (user.email) {
+      await sendEmail({
+        to: user.email,
+        subject: "Team Access Revoked",
+        react: React.createElement(TeamUpdateEmail, {
+          userName: user.name,
+          title: "Team Access Revoked",
+          message:
+            "Your administrative access to WunkatHomes has been revoked and your staff account has been removed.",
+        }),
+      }).catch((err) => console.error("Failed to send team removal email:", err));
+    }
+
+    revalidatePath("/admin/manage/team");
+    return { success: true, message: "Team member revoked and removed." };
+  } catch (error: any) {
+    console.error(`[SECURITY LOG] Remove Team Member Failed:`, error.message);
+    return { success: false, error: "Failed to remove team member." };
+  }
+}
+
 // --- ACCEPT INVITE (MULTI-DOCUMENT TRANSACTION) ---
 export async function acceptInviteAction(prevState: any, formData: FormData) {
   try {

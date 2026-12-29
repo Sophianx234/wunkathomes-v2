@@ -7,11 +7,20 @@ import AccessLog from '@/models/accesslog';
 import { getDevicesByUser } from '@/lib/tuya';
 import { getSession } from '@/lib/session';
 
+async function requireAdminOrManager() {
+  const session = await getSession();
+  if (!session?.userId || !['Admin', 'Manager'].includes(session.role)) {
+    throw new Error('Unauthorized access attempt.');
+  }
+  return session;
+}
+
 /**
  * Syncs all devices from the Tuya Cloud and saves new ones to the database.
  */
 export async function syncLocksFromCloud() {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
     
     // Clean up any legacy development mock locks
@@ -95,6 +104,7 @@ export async function syncLocksFromCloud() {
  */
 export async function renameSmartLock(lockId: string, newName: string) {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
     await SmartLock.findByIdAndUpdate(lockId, { name: newName });
     revalidatePath('/admin/smartlocks');
@@ -109,6 +119,7 @@ export async function renameSmartLock(lockId: string, newName: string) {
  */
 export async function assignLockToProperty(lockId: string, propertyId: string, listingId?: string) {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
 
     const lock = await SmartLock.findByIdAndUpdate(
@@ -136,6 +147,7 @@ export async function assignLockToProperty(lockId: string, propertyId: string, l
  */
 export async function getUnassignedLocks() {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
     const locks = await SmartLock.find({ status: 'unassigned' }).lean();
     return { success: true, locks: JSON.parse(JSON.stringify(locks)) };
@@ -149,18 +161,18 @@ export async function getUnassignedLocks() {
  */
 export async function remoteUnlockAction(tuyaDeviceId: string) {
   try {
+    const session = await requireAdminOrManager();
     const { remoteUnlock } = await import('@/lib/tuya');
     await connectToDatabase();
     await remoteUnlock(tuyaDeviceId);
     
-    const session = await getSession();
     const lock = await SmartLock.findOne({ tuyaDeviceId });
     if (lock) {
       await AccessLog.create({
         lockId: lock._id,
         propertyId: lock.propertyId,
         action: 'REMOTE_UNLOCK',
-        actorId: session?.userId || null,
+        actorId: session.userId,
         actorType: 'Admin',
         performedBy: 'Admin'
       });
@@ -180,6 +192,7 @@ export async function remoteUnlockAction(tuyaDeviceId: string) {
  */
 export async function generateVendorPinAction(tuyaDeviceId: string, hoursValid: number = 2, customName?: string) {
   try {
+    const session = await requireAdminOrManager();
     const { createTemporaryPin } = await import('@/lib/tuya');
     
     // Generate a random 7 digit PIN
@@ -212,12 +225,11 @@ export async function generateVendorPinAction(tuyaDeviceId: string, hoursValid: 
       });
       await lock.save();
 
-      const session = await getSession();
       await AccessLog.create({
         lockId: lock._id,
         propertyId: lock.propertyId,
         action: 'TEMP_PIN_CREATED',
-        actorId: session?.userId || null,
+        actorId: session.userId,
         actorType: 'Admin',
         performedBy: 'Admin', 
         metadata: { targetName: name, expiresAt: new Date(invalidTime) }
@@ -234,12 +246,27 @@ export async function generateVendorPinAction(tuyaDeviceId: string, hoursValid: 
 }
 
 /**
- * Resets a tenant's PIN (Deletes old conceptually by overwriting in DB and syncing new temp pin for 1 year)
+ * Resets a tenant's PIN (Revokes old Tuya PIN if tracked, creates new 1-year PIN, updates DB, logs, and emails tenant)
  */
-export async function resetTenantPinAction(tuyaDeviceId: string, leaseId: string) {
+export async function resetTenantPinAction(tuyaDeviceId: string, leaseId: string, sendNotification: boolean = true) {
   try {
-    const { createTemporaryPin } = await import('@/lib/tuya');
+    const session = await requireAdminOrManager();
+    const { createTemporaryPin, deleteTemporaryPin } = await import('@/lib/tuya');
     await connectToDatabase();
+
+    const Lease = (await import('@/models/lease')).default;
+    const existingLease = await Lease.findById(leaseId)
+      .select('+smartLockPinId')
+      .populate('userId', 'email name')
+      .populate('listingId', 'title');
+
+    if (existingLease?.smartLockPinId) {
+      try {
+        await deleteTemporaryPin(tuyaDeviceId, existingLease.smartLockPinId);
+      } catch (cleanupErr) {
+        console.warn('Could not delete previous Tuya tenant PIN:', cleanupErr);
+      }
+    }
     
     // Cryptographically secure 7-digit PIN
     const generatedPin = Array.from(crypto.getRandomValues(new Uint8Array(7)))
@@ -250,7 +277,7 @@ export async function resetTenantPinAction(tuyaDeviceId: string, leaseId: string
     const invalidTime = effectiveTime + (365 * 24 * 60 * 60 * 1000); // Valid for 1 year
 
     // 1. Sync to Tuya Hardware
-    await createTemporaryPin({
+    const pinResult = await createTemporaryPin({
       deviceId: tuyaDeviceId,
       pin: generatedPin,
       name: `Tenant_${leaseId.slice(-4)}`,
@@ -259,27 +286,42 @@ export async function resetTenantPinAction(tuyaDeviceId: string, leaseId: string
     });
 
     // 2. Update DB
-    const Lease = (await import('@/models/lease')).default;
-    const lease = await Lease.findByIdAndUpdate(leaseId, { smartLockPin: generatedPin });
+    const lease = await Lease.findByIdAndUpdate(leaseId, {
+      smartLockPin: generatedPin,
+      smartLockPinId: pinResult?.id?.toString() || undefined,
+    });
 
     const lock = await SmartLock.findOne({ tuyaDeviceId });
     if (lock && lease) {
-      const session = await getSession();
       await AccessLog.create({
         lockId: lock._id,
         propertyId: lock.propertyId,
         action: 'PIN_RESET',
-        actorId: session?.userId || null,
+        actorId: session.userId,
         actorType: 'Admin',
         performedBy: 'Admin',
         metadata: { leaseId: lease._id }
       });
     }
 
-    // Note: You would typically send an email here to the tenant with the new PIN.
+    if (sendNotification && existingLease?.userId?.email && existingLease?.listingId?.title) {
+      const { sendEmail } = await import('@/lib/resend');
+      const LeaseActivationEmail = (await import('@/components/email/lease-activation-mail')).default;
+      const React = await import('react');
+      await sendEmail({
+        to: existingLease.userId.email,
+        subject: `Updated Room PIN: ${existingLease.listingId.title}`,
+        react: React.createElement(LeaseActivationEmail, {
+          pin: generatedPin,
+          propertyTitle: existingLease.listingId.title,
+          userName: existingLease.userId.name,
+        }),
+      }).catch((err) => console.error('Failed to send PIN reset email:', err));
+    }
     
     revalidatePath('/admin/manage/tenants');
     revalidatePath('/admin/smartlocks');
+    revalidatePath('/admin/manage/access-control');
     return { success: true, pin: generatedPin, message: 'Tenant PIN reset successfully.' };
   } catch (error: any) {
     console.error('Failed to reset tenant PIN:', error);
@@ -288,10 +330,53 @@ export async function resetTenantPinAction(tuyaDeviceId: string, leaseId: string
 }
 
 /**
+ * Revokes a tenant's smart lock PIN during move-out / lease termination.
+ */
+export async function revokeTenantPinAction(tuyaDeviceId: string, leaseId: string) {
+  try {
+    const session = await requireAdminOrManager();
+    const { deleteTemporaryPin } = await import('@/lib/tuya');
+    await connectToDatabase();
+
+    const Lease = (await import('@/models/lease')).default;
+    const lease = await Lease.findById(leaseId).select('+smartLockPinId');
+    if (lease?.smartLockPinId) {
+      await deleteTemporaryPin(tuyaDeviceId, lease.smartLockPinId);
+    }
+
+    await Lease.findByIdAndUpdate(leaseId, {
+      $unset: { smartLockPin: 1, smartLockPinId: 1 },
+    });
+
+    const lock = await SmartLock.findOne({ tuyaDeviceId });
+    if (lock) {
+      await AccessLog.create({
+        lockId: lock._id,
+        propertyId: lock.propertyId,
+        action: 'PIN_REVOKED',
+        actorId: session.userId,
+        actorType: 'Admin',
+        performedBy: 'Admin',
+        metadata: { leaseId: lease?._id || leaseId },
+      });
+    }
+
+    revalidatePath('/admin/manage/tenants');
+    revalidatePath('/admin/smartlocks');
+    revalidatePath('/admin/manage/access-control');
+    return { success: true, message: 'Tenant PIN revoked successfully.' };
+  } catch (error: any) {
+    console.error('Failed to revoke tenant PIN:', error);
+    return { success: false, error: error.message || 'Failed to revoke tenant PIN' };
+  }
+}
+
+/**
  * Revokes a temporary vendor PIN manually before it expires.
  */
 export async function revokeTemporaryPinAction(tuyaDeviceId: string, pinId: string) {
   try {
+    const session = await requireAdminOrManager();
     const { deleteTemporaryPin } = await import('@/lib/tuya');
     await connectToDatabase();
 
@@ -309,12 +394,11 @@ export async function revokeTemporaryPinAction(tuyaDeviceId: string, pinId: stri
         lock.activeTempPins.splice(pinIndex, 1);
         await lock.save();
 
-        const session = await getSession();
         await AccessLog.create({
           lockId: lock._id,
           propertyId: lock.propertyId,
           action: 'PIN_REVOKED',
-          actorId: session?.userId || null,
+          actorId: session.userId,
           actorType: 'Admin',
           performedBy: 'Admin',
           metadata: { targetName: pinDetails.name }
@@ -333,6 +417,7 @@ export async function revokeTemporaryPinAction(tuyaDeviceId: string, pinId: stri
 
 export async function getLockAuditLogs(lockId: string) {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
     const logs = await AccessLog.find({ lockId })
       .sort({ createdAt: -1 })
@@ -369,10 +454,11 @@ export async function getLockAuditLogs(lockId: string) {
 }
 
 /**
- * Deletes a single smart lock and its access logs from the database.
+ * Deletes a single smart lock from the database while preserving historical access logs.
  */
 export async function deleteSmartLockAction(lockId: string) {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
 
     const lock = await SmartLock.findById(lockId);
@@ -380,14 +466,14 @@ export async function deleteSmartLockAction(lockId: string) {
       return { success: false, error: 'Smart lock not found.' };
     }
 
-    await AccessLog.deleteMany({ lockId: lock._id });
     await SmartLock.findByIdAndDelete(lockId);
 
     revalidatePath('/admin/smartlocks');
     revalidatePath('/admin/properties');
     revalidatePath('/admin/manage/tenants');
+    revalidatePath('/admin/manage/access-control');
 
-    return { success: true, message: `Smart lock "${lock.name}" deleted.` };
+    return { success: true, message: `Smart lock "${lock.name}" deleted. Historical audit logs were preserved.` };
   } catch (error: any) {
     console.error('Failed to delete smart lock:', error);
     return { success: false, error: error.message || 'Failed to delete smart lock' };
@@ -395,23 +481,24 @@ export async function deleteSmartLockAction(lockId: string) {
 }
 
 /**
- * Clears all smart locks and their access logs from the database.
+ * Clears all smart locks from the database while preserving historical access logs.
  */
 export async function clearAllSmartLocksAction() {
   try {
+    await requireAdminOrManager();
     await connectToDatabase();
 
-    await AccessLog.deleteMany({});
     const result = await SmartLock.deleteMany({});
 
     revalidatePath('/admin/smartlocks');
     revalidatePath('/admin/properties');
     revalidatePath('/admin/manage/tenants');
+    revalidatePath('/admin/manage/access-control');
 
     return {
       success: true,
       deletedCount: result.deletedCount,
-      message: `Cleared ${result.deletedCount} smart lock${result.deletedCount === 1 ? '' : 's'}.`
+      message: `Cleared ${result.deletedCount} smart lock${result.deletedCount === 1 ? '' : 's'}. Historical audit logs were preserved.`
     };
   } catch (error: any) {
     console.error('Failed to clear all smart locks:', error);
