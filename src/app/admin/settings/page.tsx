@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import AccountSettingsForm from "@/components/account-settings-form";
 
 export default async function AccountSettingsPage() {
-  const session = await getSession() as SessionPayload;
+  const session = (await getSession()) as SessionPayload | null;
+  if (!session?.userId) {
+    redirect("/login");
+  }
 
   await connectToDatabase();
 
@@ -27,5 +30,5 @@ export default async function AccountSettingsPage() {
     countryCode: (dbUser as any).countryCode || "+233",
   };
 
-  return <AccountSettingsForm initialUser={initialUserData} />;
+  return <AccountSettingsForm initialUser={initialUserData} variant="admin" />;
 }
