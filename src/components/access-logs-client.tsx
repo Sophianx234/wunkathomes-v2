@@ -34,6 +34,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 
 export interface AccessLogRecord {
   id: string;
@@ -71,6 +78,7 @@ export default function AccessLogsClient({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProperty, setSelectedProperty] = useState("all");
   const [selectedAction, setSelectedAction] = useState("all");
+  const [selectedLog, setSelectedLog] = useState<AccessLogRecord | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 25;
 
@@ -135,16 +143,16 @@ export default function AccessLogsClient({
   const hasActiveFilters = searchTerm !== "" || selectedProperty !== "all" || selectedAction !== "all";
 
   return (
-    <div className="min-h-screen bg-zinc-50/50 p-6 md:p-8 font-sans">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto space-y-5">
         
         {/* HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-              Access & Security Logs
+            <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
+              Access &amp; Security Logs
             </h1>
-            <p className="text-sm text-zinc-500 mt-1">
+            <p className="text-xs text-zinc-500 mt-0.5">
               Real-time audit trail of hardware unlocks, temporary PIN issuance, and security telemetry.
             </p>
           </div>
@@ -350,7 +358,11 @@ export default function AccessLogsClient({
                   </TableRow>
                 ) : (
                   paginatedData.map((log) => (
-                    <TableRow key={log.id} className="hover:bg-zinc-50/60 transition-colors">
+                    <TableRow
+                      key={log.id}
+                      onClick={() => setSelectedLog(log)}
+                      className="hover:bg-zinc-50/60 transition-colors cursor-pointer"
+                    >
                       
                       {/* Timestamp */}
                       <TableCell className="pl-5 py-3.5">
@@ -502,6 +514,73 @@ export default function AccessLogsClient({
         </div>
 
       </div>
+
+      {/* EVENT INSPECTOR SHEET */}
+      <Sheet open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 bg-white border-l border-zinc-200 flex flex-col font-sans">
+          {selectedLog && (
+            <>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1.5">
+                <SheetTitle className="text-base font-semibold text-zinc-900 pr-6">
+                  {selectedLog.action.replace(/_/g, " ")}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-zinc-500 font-mono">
+                  {new Date(selectedLog.createdAt).toLocaleString()}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+                <div className="rounded-lg border border-zinc-200/80 bg-white divide-y divide-zinc-100">
+                  <div className="flex justify-between py-2.5 px-4">
+                    <span className="text-zinc-500">Actor</span>
+                    <span className="font-medium text-zinc-900">
+                      {selectedLog.actor?.name || selectedLog.performedBy || "System"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-2.5 px-4">
+                    <span className="text-zinc-500">Actor Type</span>
+                    <span className="font-medium text-zinc-900">{selectedLog.actorType}</span>
+                  </div>
+                  {selectedLog.actor?.email && (
+                    <div className="flex justify-between py-2.5 px-4">
+                      <span className="text-zinc-500">Email</span>
+                      <span className="text-zinc-900">{selectedLog.actor.email}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between py-2.5 px-4">
+                    <span className="text-zinc-500">Property</span>
+                    <span className="font-medium text-zinc-900">
+                      {selectedLog.property?.location || "Unknown"}
+                    </span>
+                  </div>
+                  {selectedLog.lock?.deviceId && (
+                    <div className="flex justify-between py-2.5 px-4">
+                      <span className="text-zinc-500">Lock Device ID</span>
+                      <span className="font-mono text-zinc-900">{selectedLog.lock.deviceId}</span>
+                    </div>
+                  )}
+                  {selectedLog.metadata?.targetName && (
+                    <div className="flex justify-between py-2.5 px-4">
+                      <span className="text-zinc-500">Target / Label</span>
+                      <span className="font-mono font-medium text-zinc-900">
+                        {selectedLog.metadata.targetName}
+                      </span>
+                    </div>
+                  )}
+                  {selectedLog.metadata?.expiresAt && (
+                    <div className="flex justify-between py-2.5 px-4">
+                      <span className="text-zinc-500">Expires At</span>
+                      <span className="font-mono text-zinc-900">
+                        {new Date(selectedLog.metadata.expiresAt).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
