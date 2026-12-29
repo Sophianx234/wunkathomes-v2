@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { pusherServer } from '@/lib/pusher-server';
 import SmartLock from '@/models/smartlock';
 import AccessLog from '@/models/accesslog';
@@ -6,6 +7,26 @@ import { connectToDatabase } from '@/config/DbConnect';
 
 export async function POST(req: Request) {
   try {
+    const webhookSecret = process.env.TUYA_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const url = new URL(req.url);
+      const providedSecret =
+        req.headers.get('x-webhook-secret') ||
+        req.headers.get('x-tuya-signature') ||
+        url.searchParams.get('secret') ||
+        '';
+
+      const expectedBuf = Buffer.from(webhookSecret);
+      const providedBuf = Buffer.from(providedSecret);
+      const isValid =
+        expectedBuf.length === providedBuf.length &&
+        crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+      if (!isValid) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
+
     const payload = await req.json();
 
     const tuyaDeviceId = payload.devId || payload.deviceId;
