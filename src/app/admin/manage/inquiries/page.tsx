@@ -40,8 +40,8 @@ async function DataLoader() {
 
 export default async function InquiriesPage() {
   return (
-    <div className="min-h-screen bg-[#FAFAFA] p-6 lg:pb-10 font-sans">
-      <div className="max-w-[1200px] mx-auto">
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto">
         <Suspense fallback={<InquirySkeleton />}>
           <DataLoader />
         </Suspense>

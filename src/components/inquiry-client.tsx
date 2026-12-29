@@ -5,14 +5,10 @@ import { toast } from "sonner";
 import {
   Search01Icon,
   MessageMultiple01Icon,
-  Cancel01Icon,
   Clock01Icon,
   Loading03Icon,
-  CheckmarkCircle01Icon,
   Mail01Icon,
-  UserCircleIcon,
   SmartPhone01Icon,
-  FilterIcon,
   MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -20,7 +16,22 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,12 +43,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { updateInquiryStatus, deleteInquiry } from "@/actions/inquiry.actions";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -59,6 +77,8 @@ interface InquiryClientProps {
   initialInquiries: InquiryType[];
 }
 
+type InquiryTab = "open" | "in_progress" | "resolved" | "all";
+
 const formatRelativeTime = (dateString: string) => {
   const date = new Date(dateString);
   const now = new Date();
@@ -70,58 +90,79 @@ const formatRelativeTime = (dateString: string) => {
   const diffInHours = Math.floor(diffInMinutes / 60);
   if (diffInHours < 24) return `${diffInHours}h ago`;
   const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays} days ago`;
-  
+  if (diffInDays < 7) return `${diffInDays}d ago`;
+
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 };
 
 const getStatusBadge = (status: string) => {
   switch (status) {
     case "Open":
-      return "bg-zinc-100 text-zinc-800 border-zinc-200";
+      return "bg-amber-50 text-amber-700 border border-amber-200/70";
     case "In_Progress":
-      return "bg-zinc-100 text-zinc-800 border-zinc-200";
+      return "bg-blue-50 text-blue-700 border border-blue-200/70";
     case "Resolved":
     case "Closed":
-      return "bg-emerald-100 text-emerald-800 border-emerald-200";
+      return "bg-emerald-50 text-emerald-700 border border-emerald-200/70";
     default:
-      return "bg-zinc-100 text-zinc-800 border-zinc-200";
+      return "bg-zinc-100 text-zinc-700 border border-zinc-200/80";
   }
 };
 
 export default function InquiryClient({ initialInquiries }: InquiryClientProps) {
   const [inquiries, setInquiries] = useState<InquiryType[]>(initialInquiries);
+  const [activeTab, setActiveTab] = useState<InquiryTab>("open");
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"All" | "Open" | "Resolved">("All");
-  
+  const [contextFilter, setContextFilter] = useState<"all" | "tenant" | "guest">("all");
+
   const [selectedInquiry, setSelectedInquiry] = useState<InquiryType | null>(null);
   const [isPending, startTransition] = useTransition();
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const filteredInquiries = useMemo(() => {
-    let filtered = inquiries;
-    
-    if (statusFilter !== "All") {
-      filtered = filtered.filter(inq => inq.status === statusFilter);
-    }
-    
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (inq) =>
-          inq.name.toLowerCase().includes(q) ||
-          inq.email.toLowerCase().includes(q) ||
-          inq.message.toLowerCase().includes(q)
-      );
-    }
-    return filtered;
-  }, [inquiries, searchQuery, statusFilter]);
+  const counts = useMemo(() => {
+    return {
+      open: inquiries.filter((i) => i.status === "Open").length,
+      in_progress: inquiries.filter((i) => i.status === "In_Progress").length,
+      resolved: inquiries.filter((i) => i.status === "Resolved" || i.status === "Closed").length,
+      all: inquiries.length,
+    };
+  }, [inquiries]);
 
-  const handleToggleStatus = async (id: string, currentStatus: string) => {
-    const newStatus = currentStatus === "Resolved" ? "Open" : "Resolved";
-    
+  const filteredInquiries = useMemo(() => {
+    return inquiries.filter((inq) => {
+      const matchesTab =
+        activeTab === "all"
+          ? true
+          : activeTab === "open"
+            ? inq.status === "Open"
+            : activeTab === "in_progress"
+              ? inq.status === "In_Progress"
+              : inq.status === "Resolved" || inq.status === "Closed";
+
+      const matchesContext =
+        contextFilter === "all"
+          ? true
+          : contextFilter === "guest"
+            ? inq.isGuest
+            : !inq.isGuest;
+
+      const q = searchQuery.toLowerCase();
+      const matchesSearch =
+        !q ||
+        inq.name.toLowerCase().includes(q) ||
+        inq.email.toLowerCase().includes(q) ||
+        inq.message.toLowerCase().includes(q);
+
+      return matchesTab && matchesContext && matchesSearch;
+    });
+  }, [inquiries, activeTab, searchQuery, contextFilter]);
+
+  const handleStatusChange = (
+    id: string,
+    newStatus: "Open" | "In_Progress" | "Resolved" | "Closed"
+  ) => {
+    const previous = inquiries;
     startTransition(async () => {
-      // Optimistic Update
       setInquiries((prev) =>
         prev.map((inq) => (inq._id === id ? { ...inq, status: newStatus } : inq))
       );
@@ -134,334 +175,467 @@ export default function InquiryClient({ initialInquiries }: InquiryClientProps) 
         toast.success(res.message);
       } else {
         toast.error(res.message);
-        setInquiries(initialInquiries); // Revert
+        setInquiries(previous);
       }
     });
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!deleteId) return;
+    const previous = inquiries;
     startTransition(async () => {
-      // Optimistic Update
       setInquiries((prev) => prev.filter((inq) => inq._id !== deleteId));
       if (selectedInquiry?._id === deleteId) {
         setSelectedInquiry(null);
       }
-      
+
       const res = await deleteInquiry(deleteId);
       if (res.success) {
         toast.success(res.message);
       } else {
         toast.error(res.message);
-        setInquiries(initialInquiries);
+        setInquiries(previous);
       }
       setDeleteId(null);
     });
   };
 
   return (
-    <div className="space-y-6">
-      {/* HEADER & CONTROLS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-          Support Inquiries
-        </h1>
-      </div>
-      
-      {/* FILTER BAR */}
-      <section className="flex flex-col md:flex-row items-center gap-3 bg-white p-1.5 border border-zinc-200/60 shadow-[0_1px_4px_rgba(0,0,0,0.01)] rounded-lg w-full">
-        <div className="relative w-full md:flex-1">
-          <HugeiconsIcon icon={Search01Icon} size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-          <Input
-            placeholder="Search name, email, or message..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none placeholder:text-zinc-400 rounded-lg"
-          />
+    <div className="space-y-5">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">
+            Support Inquiries
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Respond to tenant and prospective guest questions across email and WhatsApp.
+          </p>
         </div>
-
-        <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
-
-        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full md:w-auto px-2 pb-1 md:pb-0">
-          <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val as any)}>
-            <SelectTrigger className="w-full md:w-[130px] h-8 border-0 bg-zinc-50 hover:bg-zinc-100 text-[12px] font-medium text-zinc-700 focus:ring-0 rounded-md">
-              <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="All">All Statuses</SelectItem>
-              <SelectItem value="Open">Open</SelectItem>
-              <SelectItem value="Resolved">Resolved</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
-
+        {counts.open > 0 && (
           <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setSearchQuery("");
-              setStatusFilter("All");
-            }}
-            className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 shrink-0 ml-auto md:ml-0 rounded-md"
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("open")}
+            className="h-8 text-xs font-medium border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 self-start sm:self-auto"
           >
-            <HugeiconsIcon icon={FilterIcon} size={14} />
+            {counts.open} Open Inquiry{counts.open === 1 ? "" : "s"}
           </Button>
+        )}
+      </div>
+
+      {/* KPI STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Total Inquiries</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">{counts.all}</p>
         </div>
-      </section>
-
-      {/* INQUIRIES TABLE */}
-      <div className="bg-white border border-zinc-200/60 rounded-lg overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)]">
-        <div className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-zinc-200/60 bg-zinc-50/30 text-[12px] font-medium text-zinc-500 tracking-tight">
-          <div className="col-span-12 md:col-span-3">Sender</div>
-          <div className="hidden md:block col-span-2">User Context</div>
-          <div className="hidden md:block col-span-3">Message Snippet</div>
-          <div className="hidden md:block col-span-1 text-center">Status</div>
-          <div className="hidden md:block col-span-2 text-right">Date</div>
-          <div className="hidden md:block col-span-1 text-right">Actions</div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Open</p>
+          <p className="text-xl font-semibold text-amber-700 tabular-nums mt-0.5">{counts.open}</p>
         </div>
-
-        <div className="divide-y divide-zinc-200/60">
-          {filteredInquiries.map((inq) => (
-            <div 
-              key={inq._id} 
-              className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-zinc-50/50 transition-colors group bg-white"
-            >
-              {/* Sender */}
-              <div className="col-span-12 md:col-span-3 flex items-start gap-3">
-                <Avatar className="h-10 w-10 mt-0.5 shrink-0 border border-zinc-200/60">
-                  <AvatarImage src={inq.profilePicture || ""} />
-                  <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-xs font-medium">
-                    {inq.name.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className="text-[13px] font-semibold tracking-tight text-zinc-900 truncate">
-                    {inq.name}
-                  </span>
-                  <span className="text-[12px] text-zinc-500 truncate flex items-center gap-1 mt-0.5">
-                    {inq.email}
-                  </span>
-                </div>
-              </div>
-
-              {/* User Context */}
-              <div className="hidden md:flex col-span-2 items-center">
-                {inq.isGuest ? (
-                  <Badge variant="outline" className="px-2 py-0.5 border rounded-sm border-zinc-200 bg-zinc-50 text-zinc-600 font-bold tracking-widest uppercase text-[9px] flex items-center gap-1 shadow-none">
-                    <HugeiconsIcon icon={UserCircleIcon} size={10} /> Guest
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="px-2 py-0.5 border border-zinc-200 rounded-sm bg-black text-white font-bold tracking-widest uppercase text-[9px] flex items-center gap-1 shadow-none">
-                    <HugeiconsIcon icon={CheckmarkCircle01Icon} size={10} /> Tenant
-                  </Badge>
-                )}
-              </div>
-
-              {/* Message */}
-              <div className="hidden md:flex col-span-3 text-[13px] text-zinc-600 truncate pr-4">
-                {inq.message}
-              </div>
-
-              {/* Status */}
-              <div className="hidden md:flex col-span-1 justify-center items-center">
-                <Badge variant="outline" className={`px-2 py-0.5 rounded-sm border ${getStatusBadge(inq.status)} font-bold tracking-widest  text-[9px]`}>
-                  {inq.status}
-                </Badge>
-              </div>
-
-              {/* Date */}
-              <div className="hidden md:flex col-span-2 items-center justify-end text-zinc-500 gap-1.5">
-                <HugeiconsIcon icon={Clock01Icon} size={14} />
-                <span className="text-[12px] font-medium whitespace-nowrap">
-                  {formatRelativeTime(inq.createdAt)}
-                </span>
-              </div>
-
-              {/* Actions */}
-              <div className="hidden md:flex col-span-1 items-center justify-end">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <HugeiconsIcon icon={MoreHorizontalIcon} size={16} className="text-zinc-500" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-[160px]">
-                    <DropdownMenuItem
-                      onClick={() => setSelectedInquiry(inq)}
-                      className="text-xs font-medium cursor-pointer"
-                    >
-                      View Details
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-          ))}
-
-          {filteredInquiries.length === 0 && (
-            <div className="py-20 text-center flex flex-col items-center justify-center">
-              <HugeiconsIcon icon={MessageMultiple01Icon} size={32} className="text-zinc-300 mb-3" />
-              <p className="text-[13px] font-medium text-zinc-500">No inquiries found.</p>
-            </div>
-          )}
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">In Progress</p>
+          <p className="text-xl font-semibold text-blue-700 tabular-nums mt-0.5">
+            {counts.in_progress}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Resolved</p>
+          <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">
+            {counts.resolved}
+          </p>
         </div>
       </div>
 
-      {/* CRM VIEW MODAL */}
-      <Dialog open={!!selectedInquiry} onOpenChange={(open) => !open && setSelectedInquiry(null)}>
-        <DialogContent className="w-full sm:max-w-xl p-0 bg-white border border-zinc-200 rounded-2xl overflow-hidden font-sans">
-          {selectedInquiry && (
-            <div className="flex flex-col max-h-[85vh]">
-              {/* Header */}
-              <div className="px-6 py-5 border-b border-zinc-200 bg-zinc-50 flex justify-between items-center">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className={`px-2 py-0.5 border ${getStatusBadge(selectedInquiry.status)} font-bold tracking-widest  text-[9px]`}>
-                    {selectedInquiry.status}
+      {/* TABS + SEARCH + TABLE */}
+      <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as InquiryTab)}>
+            <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+              <TabsTrigger value="open" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Open ({counts.open})
+              </TabsTrigger>
+              <TabsTrigger value="in_progress" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                In Progress ({counts.in_progress})
+              </TabsTrigger>
+              <TabsTrigger value="resolved" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Resolved ({counts.resolved})
+              </TabsTrigger>
+              <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                All ({counts.all})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div className="relative flex-1 sm:w-64">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <Input
+                placeholder="Search name, email, or message..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+              />
+            </div>
+
+            <Select value={contextFilter} onValueChange={(v) => setContextFilter(v as any)}>
+              <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectValue placeholder="All Senders" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Senders</SelectItem>
+                <SelectItem value="tenant">Tenants</SelectItem>
+                <SelectItem value="guest">Guests</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {(searchQuery || contextFilter !== "all") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setContextFilter("all");
+                }}
+                className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
+              >
+                Reset
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <Table>
+          <TableHeader className="bg-zinc-50/60">
+            <TableRow className="border-zinc-200/70 hover:bg-transparent">
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Sender</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Type</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Message</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Received</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredInquiries.map((inq) => (
+              <TableRow
+                key={inq._id}
+                className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
+                onClick={() => setSelectedInquiry(inq)}
+              >
+                <TableCell className="py-3 align-middle">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-8 w-8 border border-zinc-200/70 shrink-0">
+                      <AvatarImage src={inq.profilePicture || ""} />
+                      <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                        {inq.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-zinc-900 truncate">{inq.name}</p>
+                      <p className="text-[11px] text-zinc-500 truncate">{inq.email}</p>
+                    </div>
+                  </div>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${
+                      inq.isGuest
+                        ? "bg-zinc-50 text-zinc-600 border-zinc-200/80"
+                        : "bg-zinc-900 text-white border-zinc-900"
+                    }`}
+                  >
+                    {inq.isGuest ? "Guest" : "Tenant"}
                   </Badge>
-                  <span className="text-[11px] font-semibold text-zinc-400 font-mono">
-                    ID: {selectedInquiry._id.slice(-6).toUpperCase()}
+                </TableCell>
+
+                <TableCell className="py-3 align-middle max-w-[300px]">
+                  <p className="text-xs text-zinc-600 truncate">{inq.message}</p>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                      inq.status
+                    )}`}
+                  >
+                    {inq.status.replace("_", " ")}
+                  </Badge>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle text-[11px] text-zinc-500 whitespace-nowrap">
+                  {formatRelativeTime(inq.createdAt)}
+                </TableCell>
+
+                <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                  <div className="inline-flex items-center gap-1.5 justify-end">
+                    {inq.status !== "Resolved" ? (
+                      <Button
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleStatusChange(inq._id, "Resolved")}
+                        className="h-7 px-2.5 text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-white rounded-md"
+                      >
+                        Resolve
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedInquiry(inq)}
+                        className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                      >
+                        Inspect
+                      </Button>
+                    )}
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-zinc-400 hover:text-zinc-900 rounded-md"
+                        >
+                          <HugeiconsIcon icon={MoreHorizontalIcon} size={15} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40 text-xs">
+                        <DropdownMenuItem onClick={() => setSelectedInquiry(inq)} className="cursor-pointer">
+                          View Message
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() =>
+                            handleStatusChange(
+                              inq._id,
+                              inq.status === "Resolved" ? "Open" : "Resolved"
+                            )
+                          }
+                          className="cursor-pointer"
+                        >
+                          {inq.status === "Resolved" ? "Reopen Inquiry" : "Mark Resolved"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => setDeleteId(inq._id)}
+                          className="cursor-pointer text-rose-600 focus:text-rose-700"
+                        >
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+
+            {filteredInquiries.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="h-36 text-center">
+                  <div className="flex flex-col items-center justify-center text-zinc-400">
+                    <HugeiconsIcon icon={MessageMultiple01Icon} size={24} className="mb-2" />
+                    <p className="text-xs font-medium text-zinc-500">No inquiries found.</p>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* RIGHT-HAND INSPECTOR DRAWER */}
+      <Sheet open={!!selectedInquiry} onOpenChange={(open) => !open && setSelectedInquiry(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans"
+        >
+          {selectedInquiry && (
+            <>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-2">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <SheetTitle className="text-base font-semibold text-zinc-900 truncate">
+                      {selectedInquiry.name}
+                    </SheetTitle>
+                    <Badge
+                      variant="outline"
+                      className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${getStatusBadge(
+                        selectedInquiry.status
+                      )}`}
+                    >
+                      {selectedInquiry.status.replace("_", " ")}
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+                    #{selectedInquiry._id.slice(-6).toUpperCase()}
                   </span>
                 </div>
-                
-              </div>
+                <SheetDescription className="text-xs text-zinc-500 flex items-center gap-2">
+                  <span>{selectedInquiry.isGuest ? "Guest" : "Registered Tenant"}</span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <HugeiconsIcon icon={Clock01Icon} size={12} />
+                    {new Date(selectedInquiry.createdAt).toLocaleString()}
+                  </span>
+                </SheetDescription>
+              </SheetHeader>
 
-              {/* Scrollable Data Body */}
-              <div className="p-6 overflow-y-auto space-y-6">
-                
-                {/* 1. Contact Context Card */}
-                <section>
-                  <h3 className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
-                    Sender Info
-                  </h3>
-                  <div className="rounded-lg border border-zinc-200/60 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)]">
-                    <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                      <Avatar className="h-12 w-12 border border-zinc-200/60 shrink-0">
-                        <AvatarImage src={selectedInquiry.profilePicture || ""} />
-                        <AvatarFallback className="bg-zinc-100/50 text-zinc-600 font-medium text-sm">
-                          {selectedInquiry.name.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col justify-center min-w-0">
-                        <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
-                          {selectedInquiry.name}
-                        </h4>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          {selectedInquiry.isGuest ? (
-                            <Badge variant="outline" className="px-1.5 py-0 border-zinc-200 bg-zinc-100 text-zinc-600 font-bold uppercase text-[9px] shadow-none">
-                              Guest
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="px-1.5 py-0 border-zinc-200 bg-black text-white font-bold uppercase text-[9px] shadow-none">
-                              Tenant
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {/* CONTACT DETAILS */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-4 space-y-3 text-xs">
+                  <div className="flex items-center gap-3 pb-3 border-b border-zinc-100">
+                    <Avatar className="h-9 w-9 border border-zinc-200">
+                      <AvatarImage src={selectedInquiry.profilePicture || ""} />
+                      <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                        {selectedInquiry.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-zinc-900 truncate">{selectedInquiry.name}</p>
+                      <p className="text-zinc-500 truncate">{selectedInquiry.email}</p>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px] bg-white">
-                      <div className="col-span-2 sm:col-span-1">
-                        <dt className="text-zinc-500 mb-1 flex items-center gap-2"><HugeiconsIcon icon={Mail01Icon} size={12} /> Email</dt>
-                        <dd className="font-medium text-zinc-900 truncate" title={selectedInquiry.email}>{selectedInquiry.email}</dd>
-                      </div>
-                      {selectedInquiry.phone && (
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-zinc-500 mb-1 flex items-center gap-2"><HugeiconsIcon icon={SmartPhone01Icon} size={12} /> Phone</dt>
-                          <dd className="font-medium text-zinc-900 font-mono tracking-tight">{selectedInquiry.phone}</dd>
-                        </div>
-                      )}
-                    </dl>
                   </div>
-                </section>
 
-                {/* 2. Message Body */}
-                <div>
-                  <h3 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3 flex items-center justify-between">
-                    Message Details
-                    <span className="text-[10px] font-medium text-zinc-400 normal-case flex items-center gap-1">
-                      <HugeiconsIcon icon={Clock01Icon} size={12} /> {new Date(selectedInquiry.createdAt).toLocaleString()}
-                    </span>
-                  </h3>
-                  <div className="bg-zinc-50 p-5 rounded-xl text-[13px] leading-relaxed text-zinc-800 border border-zinc-200 whitespace-pre-wrap min-h-[100px]">
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <dt className="text-zinc-500 flex items-center gap-1.5">
+                        <HugeiconsIcon icon={Mail01Icon} size={12} /> Email
+                      </dt>
+                      <dd className="font-medium text-zinc-900 truncate mt-0.5">
+                        {selectedInquiry.email}
+                      </dd>
+                    </div>
+                    {selectedInquiry.phone && (
+                      <div>
+                        <dt className="text-zinc-500 flex items-center gap-1.5">
+                          <HugeiconsIcon icon={SmartPhone01Icon} size={12} /> Phone
+                        </dt>
+                        <dd className="font-mono font-medium text-zinc-900 mt-0.5">
+                          {selectedInquiry.phone}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+
+                {/* MESSAGE */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-zinc-700">Message</p>
+                  <div className="bg-zinc-50/70 p-4 rounded-lg text-xs leading-relaxed text-zinc-800 border border-zinc-200/80 whitespace-pre-wrap min-h-[120px]">
                     {selectedInquiry.message}
                   </div>
                 </div>
-                
+
+                {/* STATUS SELECTOR */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-zinc-700 block">Status</label>
+                  <Select
+                    disabled={isPending}
+                    value={selectedInquiry.status}
+                    onValueChange={(val) =>
+                      handleStatusChange(selectedInquiry._id, val as InquiryType["status"])
+                    }
+                  >
+                    <SelectTrigger className="w-full h-9 text-xs bg-white border-zinc-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Open">Open</SelectItem>
+                      <SelectItem value="In_Progress">In Progress</SelectItem>
+                      <SelectItem value="Resolved">Resolved</SelectItem>
+                      <SelectItem value="Closed">Closed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
-              {/* CRM ACTION BAR */}
-              <div className="p-4 border-t border-zinc-200 bg-white flex flex-col sm:flex-row justify-between items-center gap-4">
-                
-                {/* Left side actions */}
-                <div className="flex w-full sm:w-auto gap-2">
-                  <a 
+              {/* ACTION BAR */}
+              <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <a
                     href={`mailto:${selectedInquiry.email}?subject=Re: Your Inquiry to WunkatHomes`}
-                    className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center rounded-lg bg-zinc-50 px-4 text-[12px] font-semibold text-zinc-900 border border-zinc-200 hover:bg-zinc-100 transition-colors gap-2"
+                    className="inline-flex h-8 items-center justify-center rounded-md bg-white px-3 text-xs font-medium text-zinc-800 border border-zinc-200 hover:bg-zinc-50"
                   >
-                    Quick Reply
+                    Reply via Email
                   </a>
-                  
                   {selectedInquiry.phone && (
-                    <a 
+                    <a
                       href={`https://wa.me/${selectedInquiry.phone.replace(/[^0-9]/g, "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center rounded-lg bg-[#25D366]/10 px-4 text-[12px] font-bold text-[#1e9b4a] border border-[#25D366]/20 hover:bg-[#25D366]/20 transition-colors gap-2"
+                      className="inline-flex h-8 items-center justify-center rounded-md bg-emerald-50 px-3 text-xs font-medium text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
                     >
-                      <HugeiconsIcon icon={SmartPhone01Icon} size={14} />
                       WhatsApp
                     </a>
                   )}
                 </div>
 
-                {/* Right side actions */}
-                <div className="flex w-full sm:w-auto items-center gap-3">
-                  <Button 
-                    variant="ghost"
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => setDeleteId(selectedInquiry._id)}
                     disabled={isPending}
-                    className="flex-1 sm:flex-none text-[11px] font-bold uppercase tracking-wider  rounded-sm h-9"
+                    className="h-8 text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
                   >
                     Delete
                   </Button>
-                  
-                  <Button 
-                    onClick={() => handleToggleStatus(selectedInquiry._id, selectedInquiry.status)}
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      handleStatusChange(
+                        selectedInquiry._id,
+                        selectedInquiry.status === "Resolved" ? "Open" : "Resolved"
+                      )
+                    }
                     disabled={isPending}
-                    className="flex-1 sm:flex-none h-9 bg-black hover:bg-zinc-900 text-white font-semibold text-[13px] px-6 rounded-lg transition-colors"
+                    className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
                   >
                     {isPending ? (
                       <>
-                      <HugeiconsIcon icon={Loading03Icon} size={16} className="animate-spin" />
-                      resolving issue....
+                        <HugeiconsIcon icon={Loading03Icon} size={13} className="animate-spin mr-1.5" />
+                        Updating...
                       </>
                     ) : selectedInquiry.status === "Resolved" ? (
-                      "Reopen Inquiry"
+                      "Reopen"
                     ) : (
-                      "Mark as Resolved"
+                      "Mark Resolved"
                     )}
                   </Button>
                 </div>
               </div>
-            </div>
+            </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* DELETE CONFIRMATION */}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)}>
-        <AlertDialogContent className="border border-zinc-200 bg-white">
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-lg font-semibold tracking-tight text-zinc-900">
+            <AlertDialogTitle className="text-base font-semibold text-zinc-900">
               Delete Inquiry?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-[13px] text-zinc-500">
-              This action cannot be undone. This will permanently delete the inquiry from our servers.
+            <AlertDialogDescription className="text-xs text-zinc-500">
+              This action cannot be undone. This will permanently remove the inquiry from the database.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-4">
-            <AlertDialogCancel disabled={isPending} className="border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 font-medium h-9 text-[13px]">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} disabled={isPending} className="h-9 bg-zinc-600 hover:bg-zinc-700 text-white font-medium text-[13px]">
+            <AlertDialogCancel disabled={isPending} className="h-8 text-xs">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={isPending}
+              className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+            >
               {isPending ? "Deleting..." : "Delete Permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
