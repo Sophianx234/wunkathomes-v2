@@ -32,15 +32,17 @@ export default async function SmartLocksAdminPage({
     .lean();
   
   return (
-    <div className="flex flex-col flex-1 w-full min-h-screen bg-zinc-50/50">
-      <div className="max-w-7xl w-full mx-auto p-6 md:p-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Smart Locks</h1>
-          <p className="text-sm text-zinc-500 mt-1">Sync door locks from Tuya Cloud, manage room PINs, and monitor lock status in real time.</p>
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <div className="pt-2">
+          <h1 className="text-xl font-semibold tracking-tight text-zinc-900">Smart Locks</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Sync door locks from Tuya Cloud, manage room PINs, and monitor lock status in real time.
+          </p>
         </div>
 
-        <SmartLockManager 
-          allLocks={JSON.parse(JSON.stringify(allLocks))} 
+        <SmartLockManager
+          allLocks={JSON.parse(JSON.stringify(allLocks))}
           initialSearch={resolvedParams.q || ''}
           initialStatus={resolvedParams.status || 'all'}
         />

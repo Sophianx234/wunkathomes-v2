@@ -187,6 +187,8 @@ export default function SmartLockManager({
   const assignedLocksCount = allLocks.filter(l => l.listingId || l.propertyId).length;
 
   const offlineLocks = allLocks.filter(l => l.status === 'offline');
+  const onlineLocks = allLocks.filter(l => l.status === 'online');
+  const unassignedLocks = allLocks.filter(l => l.status === 'unassigned');
   const lowBatteryLocks = allLocks.filter(l => l.batteryLevel === 'low');
   
   const filteredLiveLocks = liveLocks.filter(lock => {
@@ -235,8 +237,30 @@ export default function SmartLockManager({
   };
 
   return (
-    <div className="space-y-6">
-      <Tabs defaultValue="directory" className="space-y-6">
+    <div className="space-y-5">
+      {/* KPI STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Total Locks</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">{allLocks.length}</p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Online (Assigned)</p>
+          <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">{onlineLocks.length}</p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Unassigned</p>
+          <p className="text-xl font-semibold text-zinc-700 tabular-nums mt-0.5">{unassignedLocks.length}</p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Offline / Low Battery</p>
+          <p className="text-xl font-semibold text-rose-700 tabular-nums mt-0.5">
+            {offlineLocks.length} <span className="text-xs font-normal text-zinc-400">/ {lowBatteryLocks.length} low</span>
+          </p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="directory" className="space-y-5">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <TabsList className="bg-zinc-100 p-1 rounded-xl inline-flex h-10 border border-zinc-200/60 shadow-2xs">
             <TabsTrigger 

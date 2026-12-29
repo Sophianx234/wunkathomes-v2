@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -99,36 +99,36 @@ export function SmartLockManageDialog({
   const activePins = (lock.activeTempPins || []).filter((p: any) => p.expiresAt && new Date(p.expiresAt) > new Date());
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl p-0 overflow-hidden font-sans bg-zinc-50 border-zinc-200/80 rounded-2xl shadow-xl">
-        <DialogHeader className="p-5 bg-white border-b border-zinc-100 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0 text-zinc-700 border border-zinc-200/60">
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent side="right" className="w-full sm:max-w-lg p-0 overflow-hidden font-sans bg-white border-l border-zinc-200 flex flex-col">
+        <SheetHeader className="px-6 py-4 bg-zinc-50/60 border-b border-zinc-200/80 flex flex-row items-center justify-between pr-12">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 text-zinc-700 border border-zinc-200/80">
               <Lock className="w-4 h-4" />
             </div>
-            <div>
-              <DialogTitle className="text-base font-semibold text-zinc-900 tracking-tight">{lock.name}</DialogTitle>
-              <DialogDescription className="text-xs text-zinc-400 font-mono mt-0.5">
-                Tuya ID: {lock.tuyaDeviceId}
-              </DialogDescription>
+            <div className="min-w-0">
+              <SheetTitle className="text-base font-semibold text-zinc-900 tracking-tight truncate">{lock.name}</SheetTitle>
+              <SheetDescription className="text-xs text-zinc-500 font-mono mt-0.5 truncate">
+                ID: {lock.tuyaDeviceId}
+              </SheetDescription>
             </div>
           </div>
-          <Badge variant="outline" className={`capitalize font-medium text-xs ${
+          <Badge variant="outline" className={`capitalize font-medium text-xs shrink-0 ${
             lock.status === 'online' ? 'border-emerald-200 text-emerald-700 bg-emerald-50' : 'border-zinc-200 text-zinc-600 bg-zinc-100'
           }`}>
             {lock.status}
           </Badge>
-        </DialogHeader>
+        </SheetHeader>
 
-        <Tabs defaultValue="controls" className="w-full">
-          <div className="px-6 pt-4 bg-zinc-50">
-            <TabsList className="grid w-full rounded-xl grid-cols-2 bg-zinc-200/60 p-1 h-9">
-              <TabsTrigger value="controls" className="rounded-lg text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-xs transition-all active:scale-95">Access Controls</TabsTrigger>
-              <TabsTrigger value="audit" className="rounded-lg text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-xs transition-all active:scale-95">Audit History</TabsTrigger>
+        <Tabs defaultValue="controls" className="w-full flex-1 flex flex-col min-h-0">
+          <div className="px-6 pt-3 pb-3 border-b border-zinc-200/70 bg-white">
+            <TabsList className="grid w-full rounded-md grid-cols-2 bg-zinc-100/80 p-0.5 h-8 border border-zinc-200/60">
+              <TabsTrigger value="controls" className="rounded-sm text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 h-7">Access Controls</TabsTrigger>
+              <TabsTrigger value="audit" className="rounded-sm text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 h-7">Audit History</TabsTrigger>
             </TabsList>
           </div>
 
-          <TabsContent value="controls" className="p-6 space-y-6 overflow-y-auto max-h-[60vh] mt-0 outline-none">
+          <TabsContent value="controls" className="p-6 space-y-6 overflow-y-auto flex-1 mt-0 outline-none bg-zinc-50/30">
             {/* Quick Actions */}
             <section>
               <h3 className="text-xs font-semibold text-zinc-900 mb-2.5">Instant Controls</h3>
@@ -232,7 +232,7 @@ export function SmartLockManageDialog({
             </section>
           </TabsContent>
 
-          <TabsContent value="audit" className="p-0 m-0 overflow-y-auto max-h-[60vh] outline-none">
+          <TabsContent value="audit" className="p-0 m-0 overflow-y-auto flex-1 outline-none">
             {loadingLogs ? (
               <div className="p-12 text-center text-xs text-zinc-500">Loading audit trail...</div>
             ) : auditLogs.length === 0 ? (
@@ -321,7 +321,7 @@ export function SmartLockManageDialog({
             )}
           </TabsContent>
         </Tabs>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
