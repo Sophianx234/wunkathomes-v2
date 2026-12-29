@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
 import {
   Search01Icon,
-  FilterIcon,
   Building01Icon,
+  LinkSquare01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
@@ -26,22 +27,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontalIcon, ViewIcon, ArrowDown01Icon } from "@hugeicons/core-free-icons";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 export interface CleaningRecord {
   id: string;
@@ -55,7 +50,7 @@ export interface CleaningRecord {
   propertySlug?: string;
   scheduleType: "daily" | "weekly" | "custom";
   weeklyDays?: number[];
-  customDates?: string[]; // ISO strings
+  customDates?: string[];
   isDispatchToday: boolean;
 }
 
@@ -64,361 +59,361 @@ interface CleaningDirectoryClientProps {
   availableProperties: string[];
 }
 
+type CleaningTab = "dispatch_today" | "scheduled" | "all";
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 export default function CleaningDirectoryClient({
   data,
   availableProperties,
 }: CleaningDirectoryClientProps) {
+  const [activeTab, setActiveTab] = useState<CleaningTab>("dispatch_today");
   const [searchQuery, setSearchQuery] = useState("");
   const [propertyFilter, setPropertyFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedRecord, setSelectedRecord] = useState<CleaningRecord | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [canScrollMore, setCanScrollMore] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const checkScroll = () => {
-    if (scrollRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
-      setCanScrollMore(scrollHeight > clientHeight && Math.ceil(scrollTop + clientHeight) < scrollHeight);
-    }
-  };
-
-  useEffect(() => {
-    if (isDialogOpen) {
-      setTimeout(checkScroll, 100);
-    }
-  }, [isDialogOpen, selectedRecord]);
+  const counts = useMemo(() => {
+    const dispatchToday = data.filter((r) => r.isDispatchToday).length;
+    const scheduled = data.filter((r) => !r.isDispatchToday).length;
+    const daily = data.filter((r) => r.scheduleType === "daily").length;
+    return {
+      dispatchToday,
+      scheduled,
+      daily,
+      all: data.length,
+    };
+  }, [data]);
 
   const filteredData = useMemo(() => {
     return data.filter((record) => {
+      const matchesTab =
+        activeTab === "all"
+          ? true
+          : activeTab === "dispatch_today"
+            ? record.isDispatchToday
+            : !record.isDispatchToday;
+
+      const q = searchQuery.toLowerCase();
       const matchesSearch =
-        record.tenantName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        record.tenantEmail.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        record.propertyTitle.toLowerCase().includes(searchQuery.toLowerCase());
-      
+        !q ||
+        record.tenantName.toLowerCase().includes(q) ||
+        record.tenantEmail.toLowerCase().includes(q) ||
+        record.propertyTitle.toLowerCase().includes(q);
+
       const matchesProperty =
         propertyFilter === "all" || record.propertyTitle === propertyFilter;
 
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "dispatch_today" && record.isDispatchToday) ||
-        (statusFilter === "scheduled" && !record.isDispatchToday);
-
-      return matchesSearch && matchesProperty && matchesStatus;
+      return matchesTab && matchesSearch && matchesProperty;
     });
-  }, [data, searchQuery, propertyFilter, statusFilter]);
+  }, [data, activeTab, searchQuery, propertyFilter]);
 
   const formatCustomDates = (dates: string[]) => {
-    return dates.map(d => format(new Date(d), "MMM d, yyyy")).join(", ");
+    return dates.map((d) => format(new Date(d), "MMM d, yyyy")).join(", ");
   };
 
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
   return (
-    <div className="min-h-screen  py-6 lg:pb-10 font-sans">
-      <div className=" mx-auto space-y-6">
-        
+    <div className="space-y-5 font-sans">
+      {/* KPI STRIP */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Dispatch Today</p>
+          <p className="text-xl font-semibold text-emerald-700 tabular-nums mt-0.5">
+            {counts.dispatchToday}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Upcoming / Other Days</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+            {counts.scheduled}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Daily Schedules</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+            {counts.daily}
+          </p>
+        </div>
+        <div className="bg-white border border-zinc-200/80 rounded-lg px-4 py-3">
+          <p className="text-[11px] font-medium text-zinc-500">Total Active</p>
+          <p className="text-xl font-semibold text-zinc-900 tabular-nums mt-0.5">
+            {counts.all}
+          </p>
+        </div>
+      </div>
 
-        {/* SEARCH & FILTER BAR */}
-        <section className="flex flex-col xl:flex-row items-center gap-4 bg-white p-1.5 border border-zinc-200/60 rounded-lg  w-full">
-          <div className="relative flex-1 w-full">
-            <HugeiconsIcon icon={Search01Icon} size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-            <Input
-              placeholder="Search by tenant name, email, or property..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 h-9 border-0 focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px] bg-transparent shadow-none"
-            />
-          </div>
-          <div className="h-4 w-px bg-zinc-200 hidden xl:block" />
-          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 w-full xl:w-auto px-2 pb-1 xl:pb-0">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-[160px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="dispatch_today">Dispatch Today</SelectItem>
-                <SelectItem value="scheduled">Scheduled</SelectItem>
-              </SelectContent>
-            </Select>
+      {/* TABS + FILTERS + TABLE */}
+      <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CleaningTab)}>
+            <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
+              <TabsTrigger value="dispatch_today" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Dispatch Today ({counts.dispatchToday})
+              </TabsTrigger>
+              <TabsTrigger value="scheduled" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                Scheduled ({counts.scheduled})
+              </TabsTrigger>
+              <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                All ({counts.all})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div className="relative flex-1 sm:w-64">
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <Input
+                placeholder="Search tenant, email, property..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-white border-zinc-200/80"
+              />
+            </div>
 
             <Select value={propertyFilter} onValueChange={setPropertyFilter}>
-              <SelectTrigger className="w-full md:w-[160px] h-8 border-0 bg-zinc-50/50 hover:bg-zinc-100/50 text-[12px] font-medium text-zinc-700 shadow-none focus:ring-0 rounded-md">
-                <SelectValue placeholder="Property" />
+              <SelectTrigger className="w-full sm:w-[165px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectValue placeholder="All Properties" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Properties</SelectItem>
                 {availableProperties.map((prop) => (
-                  <SelectItem key={prop} value={prop}>{prop}</SelectItem>
+                  <SelectItem key={prop} value={prop}>
+                    {prop}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
-            <div className="h-4 w-px bg-zinc-200 hidden md:block mx-1" />
-            <div className="hidden md:flex items-center gap-2 pl-1 pr-2">
-              <span className="text-[18px] font-semibold text-zinc-900 leading-none font-tabular-nums">{filteredData.length}</span>
-              <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-tight">Records</span>
-            </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => { setSearchQuery(""); setPropertyFilter("all"); setStatusFilter("all"); }}
-              className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100/50 rounded-md"
-            >
-              <HugeiconsIcon icon={FilterIcon} size={14} />
-            </Button>
-          </div>
-        </section>
-
-        {/* DATA TABLE */}
-        <div className="bg-white border border-zinc-200/60 rounded-lg overflow-hidden ">
-          <Table className="min-w-[800px]">
-            <TableHeader className="bg-zinc-50/30">
-              <TableRow className="border-zinc-200/60 hover:bg-transparent">
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">Tenant Profile</TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">Property</TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">Scheduled Date</TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-10">Action</TableHead>
-                <TableHead className="w-[50px]"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredData.map((record) => (
-                <TableRow
-                  key={record.id}
-                  className="group border-zinc-200/60 hover:bg-zinc-50/50 transition-colors"
-                >
-                  {/* TENANT PROFILE */}
-                  <TableCell className="py-3 align-middle">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-9 w-9 border border-zinc-200/60 ">
-                        <AvatarImage src={record.tenantImage} />
-                        <AvatarFallback className="bg-zinc-100/50 text-zinc-600 text-xs font-medium">
-                          {record.tenantName.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex flex-col">
-                        <span className="text-[13px] font-semibold leading-tight tracking-tight text-zinc-900">
-                          {record.tenantName}
-                        </span>
-                        <span className="text-[11px] text-zinc-500 mt-0.5">{record.tenantEmail}</span>
-                      </div>
-                    </div>
-                  </TableCell>
-
-                  {/* PROPERTY */}
-                  <TableCell className="py-3 align-middle">
-                    <div className="flex flex-col">
-                      <span className="text-[13px] font-medium text-zinc-900 leading-tight flex items-center gap-1.5">
-                        
-                         {record.propertyTitle}
-                      </span>
-                      <span className="text-[11px] text-zinc-500 mt-0.5 max-w-[200px] truncate">{record.propertyLocation}</span>
-                    </div>
-                  </TableCell>
-
-                  {/* SCHEDULE RULE */}
-                  <TableCell className="py-3 align-middle">
-                    {record.scheduleType === "daily" && (
-                      <span className="text-[12px] font-semibold text-zinc-900">Daily</span>
-                    )}
-                    {record.scheduleType === "weekly" && (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[12px] text-zinc-900 font-medium">
-                          {record.weeklyDays?.map((d: number) => dayNames[d]).join(", ")}
-                        </span>
-                      </div>
-                    )}
-                    {record.scheduleType === "custom" && (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[12px] text-zinc-900 font-medium max-w-[250px] truncate" title={formatCustomDates(record.customDates || [])}>
-                          {formatCustomDates(record.customDates || [])}
-                        </span>
-                      </div>
-                    )}
-                  </TableCell>
-
-                 
-
-                  {/* ACTIONS */}
-                  <TableCell className="py-3 align-middle text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <HugeiconsIcon icon={MoreHorizontalIcon} size={16} className="text-zinc-500" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-[160px]">
-                        <DropdownMenuItem
-                          onClick={() => {
-                            setSelectedRecord(record);
-                            setIsDialogOpen(true);
-                          }}
-                          className="text-xs font-medium cursor-pointer flex items-center gap-2"
-                        >
-                          <HugeiconsIcon icon={ViewIcon} size={14} className="text-zinc-400" />
-                          View Details
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {filteredData.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-32 text-center text-zinc-500 text-sm">
-                    No active cleaning schedules match your search.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="bg-white border-zinc-200/60 overflow-hidden max-h-[85vh] sm:max-w-md p-0 rounded-xl gap-0 flex flex-col">
-          {selectedRecord && (
-            <>
-              <DialogHeader className="p-5 border-b border-zinc-100 bg-zinc-50/50 shrink-0">
-                <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900">
-                  Service Request Details
-                </DialogTitle>
-                <DialogDescription className="text-sm font-medium text-zinc-500">
-                  Detailed view of the tenant's cleaning schedule.
-                </DialogDescription>
-              </DialogHeader>
-
-              <div 
-                ref={scrollRef}
-                onScroll={checkScroll}
-                className="p-5 space-y-6 flex-1 overflow-y-auto hide-scrollbar relative"
+            {(searchQuery || propertyFilter !== "all") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setPropertyFilter("all");
+                }}
+                className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
               >
-              
+                Reset
+              </Button>
+            )}
+          </div>
+        </div>
 
-                {/* Tenant Details */}
-                <div>
-                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">
-                    Tenant Information
-                  </h4>
-                  <div className="flex items-center gap-3 p-3 bg-zinc-50/50 border border-zinc-200/60 rounded-lg">
-                    <Avatar className="h-10 w-10 border border-zinc-200/60 ">
-                      <AvatarImage src={selectedRecord.tenantImage} />
-                      <AvatarFallback className="bg-white text-zinc-900 font-bold text-sm">
-                        {selectedRecord.tenantName.charAt(0)}
+        <Table>
+          <TableHeader className="bg-zinc-50/60">
+            <TableRow className="border-zinc-200/70 hover:bg-transparent">
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Tenant</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Property</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Schedule</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
+              <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredData.map((record) => (
+              <TableRow
+                key={record.id}
+                onClick={() => setSelectedRecord(record)}
+                className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
+              >
+                <TableCell className="py-3 align-middle">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-8 w-8 border border-zinc-200/70 shrink-0">
+                      <AvatarImage src={record.tenantImage} />
+                      <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                        {record.tenantName.charAt(0)}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-bold text-zinc-900">
-                        {selectedRecord.tenantName}
-                      </span>
-                      <span className="text-xs font-medium text-zinc-500">
-                        {selectedRecord.tenantEmail}
-                      </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-zinc-900 truncate">
+                        {record.tenantName}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 truncate">{record.tenantEmail}</p>
                     </div>
+                  </div>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <p className="text-xs font-medium text-zinc-900">{record.propertyTitle}</p>
+                  <p className="text-[11px] text-zinc-500 truncate max-w-[200px] mt-0.5">
+                    {record.propertyLocation}
+                  </p>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <p className="text-xs font-medium text-zinc-900 capitalize">
+                    {record.scheduleType}
+                  </p>
+                  {record.scheduleType === "weekly" && record.weeklyDays && (
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      {record.weeklyDays.map((d) => dayNames[d]).join(", ")}
+                    </p>
+                  )}
+                  {record.scheduleType === "custom" && record.customDates && (
+                    <p
+                      className="text-[11px] text-zinc-500 mt-0.5 max-w-[220px] truncate"
+                      title={formatCustomDates(record.customDates)}
+                    >
+                      {formatCustomDates(record.customDates)}
+                    </p>
+                  )}
+                </TableCell>
+
+                <TableCell className="py-3 align-middle">
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${
+                      record.isDispatchToday
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
+                        : "bg-zinc-100 text-zinc-600 border-zinc-200/80"
+                    }`}
+                  >
+                    {record.isDispatchToday ? "Dispatch Today" : "Scheduled"}
+                  </Badge>
+                </TableCell>
+
+                <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedRecord(record)}
+                    className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
+                  >
+                    Inspect
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+
+            {filteredData.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="h-32 text-center text-zinc-500 text-xs">
+                  No cleaning schedules match your current filter.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* RIGHT-HAND SCHEDULE INSPECTOR SHEET */}
+      <Sheet open={!!selectedRecord} onOpenChange={(open) => !open && setSelectedRecord(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-md p-0 bg-white border-l border-zinc-200 flex flex-col font-sans"
+        >
+          {selectedRecord && (
+            <>
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1.5">
+                <div className="flex items-center justify-between pr-6">
+                  <SheetTitle className="text-base font-semibold text-zinc-900">
+                    Cleaning Schedule
+                  </SheetTitle>
+                  <Badge
+                    variant="outline"
+                    className={`px-2 py-0 rounded text-[10px] font-medium h-5 ${
+                      selectedRecord.isDispatchToday
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
+                        : "bg-zinc-100 text-zinc-600 border-zinc-200/80"
+                    }`}
+                  >
+                    {selectedRecord.isDispatchToday ? "Dispatch Today" : "Scheduled"}
+                  </Badge>
+                </div>
+                <SheetDescription className="text-xs text-zinc-500">
+                  {selectedRecord.propertyTitle} · {selectedRecord.propertyLocation}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+                {/* TENANT */}
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-white flex items-center gap-3">
+                  <Avatar className="h-9 w-9 border border-zinc-200">
+                    <AvatarImage src={selectedRecord.tenantImage} />
+                    <AvatarFallback className="bg-zinc-100 text-zinc-700 text-xs font-medium">
+                      {selectedRecord.tenantName.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-zinc-900 truncate">
+                      {selectedRecord.tenantName}
+                    </p>
+                    <p className="text-zinc-500 truncate">{selectedRecord.tenantEmail}</p>
                   </div>
                 </div>
 
-                {/* Associated Property */}
-                <section>
-                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">
-                    Associated Property
-                  </h4>
-                  <div className="rounded-lg border border-zinc-200/60 overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.01)] bg-white">
-                    <div className="p-4 bg-zinc-50/50 flex gap-4 border-b border-zinc-200/60">
-                      <div className="h-12 w-12 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/60 ">
-                        {selectedRecord.propertyImage ? (
-                          <img src={selectedRecord.propertyImage} alt="Property" className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <HugeiconsIcon icon={Building01Icon} size={16} className="text-zinc-300"/>
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex flex-col justify-center min-w-0">
-                        <h4 className="text-sm font-semibold tracking-tight text-zinc-900 truncate">
-                          {selectedRecord.propertyTitle}
-                        </h4>
-                        <p className="text-[12px] text-zinc-500 mt-0.5 truncate">
-                          {selectedRecord.propertyLocation}
-                        </p>
+                {/* PROPERTY */}
+                <div className="p-4 rounded-lg border border-zinc-200/80 bg-zinc-50/50 flex items-center gap-3">
+                  <div className="h-11 w-11 shrink-0 bg-white rounded-md overflow-hidden border border-zinc-200/80 flex items-center justify-center">
+                    {selectedRecord.propertyImage ? (
+                      <img
+                        src={selectedRecord.propertyImage}
+                        alt={selectedRecord.propertyTitle}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <HugeiconsIcon icon={Building01Icon} size={16} className="text-zinc-300" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-zinc-900 truncate">
+                      {selectedRecord.propertyTitle}
+                    </p>
+                    <p className="text-zinc-500 truncate">{selectedRecord.propertyLocation}</p>
+                  </div>
+                </div>
+
+                {/* SCHEDULE DETAILS */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-4 space-y-3">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Frequency</span>
+                    <span className="font-medium text-zinc-900 capitalize">
+                      {selectedRecord.scheduleType}
+                    </span>
+                  </div>
+                  {selectedRecord.scheduleType === "weekly" && selectedRecord.weeklyDays && (
+                    <div className="flex justify-between items-start gap-4">
+                      <span className="text-zinc-500">Days</span>
+                      <span className="font-medium text-zinc-900 text-right">
+                        {selectedRecord.weeklyDays.map((d) => dayNames[d]).join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {selectedRecord.scheduleType === "custom" && selectedRecord.customDates && (
+                    <div className="space-y-1.5 pt-2 border-t border-zinc-100">
+                      <span className="text-zinc-500 block">Selected Dates</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedRecord.customDates.map((d) => (
+                          <span
+                            key={d}
+                            className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-800 text-[11px] font-medium"
+                          >
+                            {format(new Date(d), "MMM d, yyyy")}
+                          </span>
+                        ))}
                       </div>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-[13px]">
-                      <div>
-                        <dt className="text-zinc-500 mb-1">Asset Type</dt>
-                        <dd className="font-medium text-zinc-900 capitalize">
-                          {selectedRecord.propertyType?.replace("_", " ") || "Unknown"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-zinc-500 mb-1">Area / Region</dt>
-                        <dd className="font-medium text-zinc-900 truncate">
-                          {selectedRecord.propertyLocation}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                </section>
-
-                {/* Schedule Rules */}
-                <div>
-                  <h4 className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">
-                    Scheduled Date
-                  </h4>
-                  <div className="flex flex-col p-4 bg-zinc-50/50 border border-zinc-200/60 rounded-lg">
-                    {selectedRecord.scheduleType === "daily" && (
-                      <div>
-                        <span className="text-sm font-black text-black tracking-tight">Daily Cleaning</span>
-                        <p className="text-xs text-zinc-500 font-medium mt-1">Cleaners are dispatched to this property every single day.</p>
-                      </div>
-                    )}
-                    {selectedRecord.scheduleType === "weekly" && (
-                      <div>
-                        <span className="text-sm font-black text-black tracking-tight">Weekly Recurring</span>
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {selectedRecord.weeklyDays?.map((d: number) => (
-                            <span key={d} className="px-2 py-1 bg-white border border-zinc-200/60 rounded text-xs font-bold text-zinc-800 shadow-sm">
-                              {dayNames[d]}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {selectedRecord.scheduleType === "custom" && (
-                      <div>
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {selectedRecord.customDates && selectedRecord.customDates.length > 0 ? (
-                            selectedRecord.customDates.map((dateStr, idx) => (
-                              <span key={idx} className="px-2 py-1 bg-white border  rounded text-xs font-bold text-zinc-800 ">
-                                {format(new Date(dateStr), "MMM d, yyyy")}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-xs text-zinc-500 italic">No future dates selected.</span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
 
-              {/* Scroll Indicator Caret */}
-              {canScrollMore && (
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex justify-center w-full pointer-events-none animate-bounce">
-                  <div className="bg-white/80 backdrop-blur shadow-sm border border-zinc-200 rounded-full p-1 text-zinc-500">
-                    <HugeiconsIcon icon={ArrowDown01Icon} size={16} />
-                  </div>
+              {selectedRecord.propertySlug && (
+                <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex justify-end">
+                  <Link href={`/admin/properties/${selectedRecord.propertySlug}`} target="_blank">
+                    <Button variant="outline" size="sm" className="h-8 text-xs">
+                      View Property{" "}
+                      <HugeiconsIcon icon={LinkSquare01Icon} size={12} className="ml-1.5" />
+                    </Button>
+                  </Link>
                 </div>
               )}
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

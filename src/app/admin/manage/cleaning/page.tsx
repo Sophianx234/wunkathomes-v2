@@ -73,18 +73,22 @@ export default async function AdminCleaningPage() {
   ).sort();
 
   return (
-    <div className="w-full max-w-[1400px] mx-auto p-6 lg:pb-10">
-      <div className="mb-6">
-        <h1 className="text-2xl font-black text-zinc-900 tracking-tight uppercase">Cleaning Schedules</h1>
-        <p className="text-sm font-medium text-zinc-500">
-          Manage and dispatch cleaning crews for active tenant schedules.
-        </p>
-      </div>
+    <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
+      <div className="max-w-[1440px] mx-auto space-y-5">
+        <div className="pt-2">
+          <h1 className="text-xl font-semibold text-zinc-900 tracking-tight">
+            Cleaning Schedules
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Track recurring and custom room cleaning schedules and today&apos;s crew dispatches.
+          </p>
+        </div>
 
-      <CleaningDirectoryClient
-        data={records}
-        availableProperties={availableProperties}
-      />
+        <CleaningDirectoryClient
+          data={records}
+          availableProperties={availableProperties}
+        />
+      </div>
     </div>
   );
 }
