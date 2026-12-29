@@ -46,6 +46,15 @@ async function validateTenantAccess(leaseId: string) {
     }
   }
 
+  // Enforce 7-day post-expiry grace period cutoff even before the daily cron runs
+  if (lease.endDate) {
+    const graceCutoff = new Date(lease.endDate);
+    graceCutoff.setDate(graceCutoff.getDate() + 7);
+    if (new Date() > graceCutoff) {
+      throw new Error("Your lease and grace period have expired. Please renew your lease to restore door access.");
+    }
+  }
+
   const listing = await Listing.findById(lease.listingId);
   if (!listing) {
     throw new Error("Property listing not found.");

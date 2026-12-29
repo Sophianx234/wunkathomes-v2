@@ -10,18 +10,11 @@ import { sendEmail } from "@/lib/resend";
 import React from "react";
 import PaymentReceiptEmail from "@/components/email/payment-reciept-mail";
 import RenewalConfirmationEmail from "@/components/email/renewal-confirmation-mail";
+import SmartLock from "@/models/smartlock";
+import { calculateListingSecurityDeposit, calculateMilestones } from "@/lib/lease-utils";
+import { createTemporaryPin, deleteTemporaryPin } from "@/lib/tuya";
 
 export const dynamic = "force-dynamic";
-
-function calculateMilestones(start: Date, end: Date) {
-  const totalDurationMs = end.getTime() - start.getTime();
-  return {
-    milestone1: { triggerDate: new Date(start.getTime() + totalDurationMs * 0.5), sent: false },
-    milestone2: { triggerDate: new Date(start.getTime() + totalDurationMs * 0.75), sent: false },
-    milestone3: { triggerDate: new Date(start.getTime() + totalDurationMs * 0.9), sent: false },
-    expired: { sent: false },
-  };
-}
 
 export async function POST(req: Request) {
   try {
@@ -100,7 +93,14 @@ export async function POST(req: Request) {
       const newDynamicReminders = calculateMilestones(baseDateForExtension, newEndDate);
 
       const dbSession = await mongoose.startSession();
+      let duplicateTx = false;
       await dbSession.withTransaction(async () => {
+        const txCheck = await Transaction.findOne({ reference }).session(dbSession);
+        if (txCheck && txCheck.status === "Success") {
+          duplicateTx = true;
+          return;
+        }
+
         existingLease.endDate = newEndDate;
         existingLease.reminders = newDynamicReminders;
         if (existingLease.status === "Expired") existingLease.status = "Active";
@@ -123,6 +123,40 @@ export async function POST(req: Request) {
         }], { session: dbSession });
       });
       await dbSession.endSession();
+
+      if (duplicateTx) {
+        return new NextResponse("Already processed", { status: 200 });
+      }
+
+      // Refresh Tuya smart lock PIN validity to match the renewed endDate
+      try {
+        const leaseWithPin = await Lease.findById(existingLease._id).select("+smartLockPin +smartLockPinId");
+        const lock =
+          (await SmartLock.findOne({ listingId: existingLease.listingId._id })) ||
+          (existingLease.listingId.propertyId
+            ? await SmartLock.findOne({ propertyId: existingLease.listingId.propertyId, listingId: null })
+            : null);
+
+        if (lock?.tuyaDeviceId && leaseWithPin?.smartLockPin) {
+          if (leaseWithPin.smartLockPinId) {
+            try {
+              await deleteTemporaryPin(lock.tuyaDeviceId, leaseWithPin.smartLockPinId);
+            } catch {}
+          }
+          const pinResult = await createTemporaryPin({
+            deviceId: lock.tuyaDeviceId,
+            pin: leaseWithPin.smartLockPin,
+            name: `Tenant_${existingLease._id.toString().slice(-4)}`,
+            effectiveTime: Date.now(),
+            invalidTime: newEndDate.getTime(),
+          });
+          if (pinResult?.id) {
+            await Lease.findByIdAndUpdate(existingLease._id, { smartLockPinId: pinResult.id.toString() });
+          }
+        }
+      } catch (pinRefreshErr) {
+        console.error("[NON-FATAL] Failed to extend Tuya PIN validity on renewal:", pinRefreshErr);
+      }
 
       // Send Renewal Email
       const user = await User.findById(existingLease.userId).select("email");
@@ -153,6 +187,14 @@ export async function POST(req: Request) {
       const roomType = listing.roomType || "Empty";
       const rentDuration = metadata?.rentDuration || (roomType === "Furnished" ? 1 : 3);
       const isRent = listing.listingType !== "For_Sale";
+      const basePrice = listing.price || 0;
+      const securityDeposit = calculateListingSecurityDeposit(listing);
+      const serverExpectedPrice = isRent ? basePrice * rentDuration + securityDeposit : basePrice;
+
+      if (amountPaidInGhs < serverExpectedPrice - 1) {
+        console.error(`[WEBHOOK SECURITY] Initial Lease Underpayment! Paid: ${amountPaidInGhs}, Owed: ${serverExpectedPrice}`);
+        return new NextResponse("Partial payment", { status: 400 });
+      }
 
       if (isRent) {
         if (roomType === "Furnished") {
@@ -169,7 +211,14 @@ export async function POST(req: Request) {
 
       const dbSession = await mongoose.startSession();
       let newLeaseId = null;
+      let duplicateTx = false;
       await dbSession.withTransaction(async () => {
+        const txCheck = await Transaction.findOne({ reference }).session(dbSession);
+        if (txCheck && txCheck.status === "Success") {
+          duplicateTx = true;
+          return;
+        }
+
         const typedSignature = metadata?.signature || "Pre-Signed";
         const timestamp = new Date();
         const signaturePayload = `${metadata.listingId}:${userId}:${typedSignature}:Webhook-IP:Webhook-UserAgent:${timestamp.toISOString()}`;
@@ -215,6 +264,10 @@ export async function POST(req: Request) {
         await listing.save({ session: dbSession });
       });
       await dbSession.endSession();
+
+      if (duplicateTx) {
+        return new NextResponse("Already processed", { status: 200 });
+      }
 
       // Send Receipt Email
       const user = await User.findById(userId).select("email");

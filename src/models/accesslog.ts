@@ -7,7 +7,7 @@ const accessLogSchema = new mongoose.Schema({
     type: String, 
     enum: [
       'PIN_RESET', 'TEMP_PIN_CREATED', 'REMOTE_UNLOCK', 'PIN_REVOKED', 'LEASE_ACTIVATED',
-      'PHYSICAL_UNLOCK', 'ALARM_TRIGGERED', 'ALARM_CLEARED'
+      'SYSTEM_LOCKOUT', 'PHYSICAL_UNLOCK', 'ALARM_TRIGGERED', 'ALARM_CLEARED'
     ], 
     required: true 
   },

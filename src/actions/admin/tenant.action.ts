@@ -475,6 +475,38 @@ export async function confirmManualRenewalAction(transactionId: string, monthsTo
     lease.reminders = newReminders as any;
     await lease.save();
 
+    // Refresh Tuya smart lock PIN validity to match the extended endDate
+    try {
+      const SmartLock = (await import("@/models/smartlock")).default;
+      const { createTemporaryPin, deleteTemporaryPin } = await import("@/lib/tuya");
+      const leaseWithPin = await Lease.findById(lease._id).select("+smartLockPin +smartLockPinId");
+      const lock =
+        (await SmartLock.findOne({ listingId: lease.listingId?._id })) ||
+        (lease.listingId?.propertyId
+          ? await SmartLock.findOne({ propertyId: lease.listingId.propertyId, listingId: null })
+          : null);
+
+      if (lock?.tuyaDeviceId && leaseWithPin?.smartLockPin) {
+        if (leaseWithPin.smartLockPinId) {
+          try {
+            await deleteTemporaryPin(lock.tuyaDeviceId, leaseWithPin.smartLockPinId);
+          } catch {}
+        }
+        const pinResult = await createTemporaryPin({
+          deviceId: lock.tuyaDeviceId,
+          pin: leaseWithPin.smartLockPin,
+          name: `Tenant_${lease._id.toString().slice(-4)}`,
+          effectiveTime: Date.now(),
+          invalidTime: newEndDate.getTime(),
+        });
+        if (pinResult?.id) {
+          await Lease.findByIdAndUpdate(lease._id, { smartLockPinId: pinResult.id.toString() });
+        }
+      }
+    } catch (pinRefreshErr) {
+      console.error("[NON-FATAL] Failed to extend Tuya PIN validity on manual renewal:", pinRefreshErr);
+    }
+
     const user = await User.findById(lease.userId).select("email name").lean();
     if (user?.email) {
       await sendEmail({

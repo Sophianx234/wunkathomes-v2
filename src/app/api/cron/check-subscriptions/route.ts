@@ -107,11 +107,14 @@ export async function GET(request: Request) {
     // ============================================================================
     // GRACE PERIOD LOCKOUT (7 days after lease endDate)
     // ============================================================================
+    const Listing = (await import("@/models/listing")).default;
+    const Transaction = (await import("@/models/transaction")).default;
     const graceCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const expiredGraceLeases = await Lease.find({
       status: "Active",
       endDate: { $lte: graceCutoff },
     })
+      .select("+smartLockPin +smartLockPinId")
       .populate("userId", "email name")
       .populate("listingId", "title propertyId");
 
@@ -126,6 +129,16 @@ export async function GET(request: Request) {
 
       if (lock && lock.tuyaDeviceId) {
         try {
+          // 1. Revoke the tenant's main smart lock PIN from Tuya hardware
+          if (lease.smartLockPinId) {
+            try {
+              await deleteTemporaryPin(lock.tuyaDeviceId, lease.smartLockPinId);
+            } catch (tenantPinError) {
+              console.error(`[CRON WARNING] Failed to delete tenant PIN ${lease.smartLockPinId} from Tuya:`, tenantPinError);
+            }
+          }
+
+          // 2. Revoke any temporary guest/vendor PINs on this lock
           if (lock.activeTempPins && lock.activeTempPins.length > 0) {
             for (const pin of lock.activeTempPins) {
               try {
@@ -145,21 +158,48 @@ export async function GET(request: Request) {
             actorId: lease.userId?._id,
             actorType: "System",
             performedBy: "System Cron",
-            metadata: { reason: "7-Day Grace Period Ended", autoRevokedPins: true },
+            metadata: {
+              targetName: lease.userId?.name || "Tenant",
+              leaseId: lease._id,
+            },
           });
         } catch (lockError) {
           console.error(`[CRON ERROR] Smart Lock Revocation Failed for Lease ${lease._id}:`, lockError);
         }
       }
+
+      lease.smartLockPin = undefined;
+      lease.smartLockPinId = undefined;
       await lease.save();
+
+      if (lease.listingId?._id) {
+        await Listing.findByIdAndUpdate(lease.listingId._id, { status: "Available" });
+      }
+
+      if (lease.userId?.email && lease.listingId?.title) {
+        await sendEmail({
+          to: lease.userId.email,
+          subject: `Access Revoked: ${lease.listingId.title}`,
+          react: React.createElement(SubscriptionReminderEmail, {
+            userName: lease.userId.name,
+            propertyTitle: lease.listingId.title,
+            daysRemaining: 0,
+            endDate: lease.endDate.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            }),
+            hasSmartLock: Boolean(lock?.tuyaDeviceId),
+          }),
+        }).catch((err) => console.error(`[CRON WARNING] Failed to send lockout email to ${lease.userId.email}:`, err));
+      }
+
       lockedOutCount++;
     }
 
     // ============================================================================
     // EXPIRE ABANDONED UNPAID RESERVATIONS (older than 48 hours)
     // ============================================================================
-    const Listing = (await import("@/models/listing")).default;
-    const Transaction = (await import("@/models/transaction")).default;
     const holdCutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000);
 
     const abandonedLeases = await Lease.find({
