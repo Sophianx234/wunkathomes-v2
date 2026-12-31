@@ -148,6 +148,7 @@ export async function getTenantsData() {
         intentToVacate: lease.intentToVacate || false,
         moveOutDate: lease.moveOutDate ? new Date(lease.moveOutDate).toISOString() : null,
         vacateReason: lease.vacateReason || "",
+        rejectionReason: lease.rejectionReason || null,
         signatureAudit: {
           isSigned: lease.signatureAudit?.isSigned || false,
           signedAt: signedAtFormatted,

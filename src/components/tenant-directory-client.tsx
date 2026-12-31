@@ -136,6 +136,7 @@ export interface TenantRecord {
     intentToVacate?: boolean;
     moveOutDate?: string;
     vacateReason?: string;
+    rejectionReason?: string | null;
     signatureAudit?: {
       isSigned: boolean;
       signedAt: string;
@@ -760,6 +761,14 @@ export default function TenantDirectoryClient({
                         </Badge>
                       )}
                     </div>
+                    {tenant.status === "Cancelled" && tenant.lease.rejectionReason && (
+                      <p
+                        className="text-[11px] text-zinc-500 mt-1 truncate max-w-[190px]"
+                        title={tenant.lease.rejectionReason}
+                      >
+                        {tenant.lease.rejectionReason}
+                      </p>
+                    )}
                   </TableCell>
 
                   <TableCell className="py-3 align-middle text-right" onClick={(e) => e.stopPropagation()}>
@@ -914,6 +923,13 @@ export default function TenantDirectoryClient({
                   <div className="p-2.5 rounded-md flex items-center gap-2 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/70">
                     <HugeiconsIcon icon={Cancel01Icon} size={14} />
                     Account suspended — portal access is restricted.
+                  </div>
+                )}
+
+                {selectedTenant.status === "Cancelled" && selectedTenant.lease.rejectionReason && (
+                  <div className="p-2.5 rounded-md bg-zinc-100 border border-zinc-200/80 text-xs text-zinc-700">
+                    <span className="font-semibold text-zinc-900">Rejection / Cancellation Reason: </span>
+                    {selectedTenant.lease.rejectionReason}
                   </div>
                 )}
               </SheetHeader>
