@@ -151,7 +151,13 @@ export default function TransactionsClient({
   const [purposeFilter, setPurposeFilter] = useState("all");
 
   const [selectedTx, setSelectedTx] = useState<TransactionRecord | null>(null);
+  const [renewalAmountInput, setRenewalAmountInput] = useState("");
   const [isViewingReceipt, setIsViewingReceipt] = useState(false);
+
+  const openTxInspector = (tx: TransactionRecord) => {
+    setSelectedTx(tx);
+    setRenewalAmountInput(tx.amount ? tx.amount.toString() : "");
+  };
 
   const stats = useMemo(() => {
     const clearedVolume = initialTransactions
@@ -369,7 +375,7 @@ export default function TransactionsClient({
                 <TableRow
                   key={tx.id}
                   className="border-zinc-200/60 hover:bg-zinc-50/60 transition-colors cursor-pointer"
-                  onClick={() => setSelectedTx(tx)}
+                  onClick={() => openTxInspector(tx)}
                 >
                   <TableCell className="py-3 align-middle">
                     <p className="text-xs font-mono font-medium text-zinc-900">{tx.reference}</p>
@@ -435,26 +441,16 @@ export default function TransactionsClient({
                         <Button
                           size="sm"
                           disabled={isConfirmingRenewal}
-                          onClick={() => {
-                            startRenewalTransition(async () => {
-                              const res = await confirmManualRenewalAction(tx.id);
-                              if (res.success) {
-                                toast.success(res.message || "Lease renewal confirmed.");
-                                router.refresh();
-                              } else {
-                                toast.error(res.error || "Failed to confirm renewal.");
-                              }
-                            });
-                          }}
+                          onClick={() => openTxInspector(tx)}
                           className="h-7 px-2.5 text-[11px] font-medium bg-zinc-900 hover:bg-zinc-800 text-white rounded-md"
                         >
-                          Confirm Renewal
+                          Verify &amp; Renew
                         </Button>
                       ) : (
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setSelectedTx(tx)}
+                          onClick={() => openTxInspector(tx)}
                           className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50 rounded-md"
                         >
                           Inspect
@@ -472,7 +468,7 @@ export default function TransactionsClient({
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44 text-xs">
-                          <DropdownMenuItem onClick={() => setSelectedTx(tx)} className="cursor-pointer">
+                          <DropdownMenuItem onClick={() => openTxInspector(tx)} className="cursor-pointer">
                             View Details
                           </DropdownMenuItem>
                           <DropdownMenuItem
@@ -654,38 +650,62 @@ export default function TransactionsClient({
                 </div>
               </div>
 
-              <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 flex items-center justify-between gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsViewingReceipt(true)}
-                  className="h-8 text-xs flex-1"
-                >
-                  View Official Receipt
-                  <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} className="ml-1.5 text-zinc-400" />
-                </Button>
-
+              <div className="p-4 border-t border-zinc-200/80 bg-zinc-50/50 space-y-3">
                 {selectedTx.status === "Pending" && selectedTx.paymentPurpose === "Lease_Renewal" && (
-                  <Button
-                    size="sm"
-                    disabled={isConfirmingRenewal}
-                    onClick={() => {
-                      startRenewalTransition(async () => {
-                        const res = await confirmManualRenewalAction(selectedTx.id);
-                        if (res.success) {
-                          toast.success(res.message || "Lease renewal confirmed.");
-                          setSelectedTx(null);
-                          router.refresh();
-                        } else {
-                          toast.error(res.error || "Failed to confirm renewal.");
-                        }
-                      });
-                    }}
-                    className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white flex-1"
-                  >
-                    Confirm Renewal
-                  </Button>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 block">
+                      Confirmed Amount Paid (GHS)
+                    </label>
+                    <Input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={renewalAmountInput}
+                      onChange={(e) => setRenewalAmountInput(e.target.value)}
+                      placeholder="Enter amount received"
+                      className="h-8 text-xs bg-white border-zinc-200/80 shadow-none"
+                    />
+                  </div>
                 )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsViewingReceipt(true)}
+                    className="h-8 text-xs flex-1"
+                  >
+                    View Official Receipt
+                    <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} className="ml-1.5 text-zinc-400" />
+                  </Button>
+
+                  {selectedTx.status === "Pending" && selectedTx.paymentPurpose === "Lease_Renewal" && (
+                    <Button
+                      size="sm"
+                      disabled={isConfirmingRenewal}
+                      onClick={() => {
+                        const parsedAmount = parseFloat(renewalAmountInput);
+                        if (isNaN(parsedAmount) || parsedAmount <= 0) {
+                          toast.error("Please enter a valid payment amount.");
+                          return;
+                        }
+                        startRenewalTransition(async () => {
+                          const res = await confirmManualRenewalAction(selectedTx.id, parsedAmount);
+                          if (res.success) {
+                            toast.success(res.message || "Lease renewal confirmed.");
+                            setSelectedTx(null);
+                            router.refresh();
+                          } else {
+                            toast.error(res.error || "Failed to confirm renewal.");
+                          }
+                        });
+                      }}
+                      className="h-8 text-xs bg-zinc-900 hover:bg-zinc-800 text-white flex-1"
+                    >
+                      {isConfirmingRenewal ? "Confirming..." : "Confirm & Restore Access"}
+                    </Button>
+                  )}
+                </div>
               </div>
             </>
           )}

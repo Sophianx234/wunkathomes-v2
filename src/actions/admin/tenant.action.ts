@@ -428,10 +428,15 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
 }
 
 /**
- * Confirms a manual bank/MoMo Lease_Renewal transaction, extends the lease endDate,
- * resets reminder milestones, and emails confirmation to the tenant.
+ * Confirms a manual bank/MoMo Lease_Renewal transaction with the admin-verified amount paid,
+ * calculates the extended lease endDate, restores listing occupancy, refreshes/re-issues
+ * the Tuya smart lock PIN, and emails confirmation to the tenant.
  */
-export async function confirmManualRenewalAction(transactionId: string, monthsToExtend = 12) {
+export async function confirmManualRenewalAction(
+  transactionId: string,
+  confirmedAmountPaid?: number,
+  monthsToExtend = 12
+) {
   try {
     const session = await getSession();
     if (!session?.userId || !['Admin', 'Manager'].includes(session.role)) {
@@ -441,9 +446,11 @@ export async function confirmManualRenewalAction(transactionId: string, monthsTo
     await connectToDatabase();
     const Transaction = (await import("@/models/transaction")).default;
     const Lease = (await import("@/models/lease")).default;
+    const Listing = (await import("@/models/listing")).default;
     const { calculateMilestones } = await import("@/lib/lease-utils");
     const { sendEmail } = await import("@/lib/resend");
     const RenewalConfirmationEmail = (await import("@/components/email/renewal-confirmation-mail")).default;
+    const LeaseActivationEmail = (await import("@/components/email/lease-activation-mail")).default;
     const React = await import("react");
 
     const tx = await Transaction.findById(transactionId);
@@ -453,83 +460,159 @@ export async function confirmManualRenewalAction(transactionId: string, monthsTo
       return { success: false, error: "Transaction is not a lease renewal." };
     }
 
-    const lease = await Lease.findById(tx.leaseId).populate("listingId");
+    const lease = await Lease.findById(tx.leaseId)
+      .select("+smartLockPin +smartLockPinId")
+      .populate("listingId");
     if (!lease) return { success: false, error: "Associated lease not found." };
 
-    const baseDate = lease.endDate && new Date(lease.endDate) > new Date()
-      ? new Date(lease.endDate)
-      : new Date();
+    const finalPaidAmount =
+      confirmedAmountPaid !== undefined && !isNaN(confirmedAmountPaid) && confirmedAmountPaid > 0
+        ? confirmedAmountPaid
+        : tx.amount || 0;
+
+    if (finalPaidAmount <= 0) {
+      return { success: false, error: "Please enter a valid payment amount greater than 0." };
+    }
+
+    const listingDoc = lease.listingId as any;
+    const unitPrice = listingDoc?.price || 0;
+    const roomType = listingDoc?.roomType || "Empty";
+    const computedUnits =
+      unitPrice > 0 ? Math.max(1, Math.round(finalPaidAmount / unitPrice)) : monthsToExtend;
+
+    const baseDate =
+      lease.endDate && new Date(lease.endDate) > new Date()
+        ? new Date(lease.endDate)
+        : new Date();
     const newEndDate = new Date(baseDate);
-    newEndDate.setMonth(newEndDate.getMonth() + monthsToExtend);
+
+    if (roomType === "Furnished" && unitPrice > 0) {
+      newEndDate.setDate(newEndDate.getDate() + computedUnits);
+    } else {
+      newEndDate.setMonth(newEndDate.getMonth() + computedUnits);
+    }
 
     const newReminders = calculateMilestones(lease.startDate || new Date(), newEndDate);
 
     tx.status = "Success";
+    tx.amount = finalPaidAmount;
     tx.paidAt = new Date();
     if (tx.channel === "pending") tx.channel = "bank";
     await tx.save();
 
     lease.status = "Active";
     lease.endDate = newEndDate;
-    lease.totalRentAmount = (lease.totalRentAmount || 0) + (tx.amount || 0);
+    lease.totalRentAmount = (lease.totalRentAmount || 0) + finalPaidAmount;
     lease.reminders = newReminders as any;
     await lease.save();
 
-    // Refresh Tuya smart lock PIN validity to match the extended endDate
+    // Ensure listing is marked Rented again if the lease had expired prior to renewal
+    if (listingDoc?._id) {
+      await Listing.findByIdAndUpdate(listingDoc._id, { status: "Rented" });
+    }
+
+    // Restore or extend Tuya smart lock PIN validity to match the renewed endDate
+    let restoredNewPin: string | null = null;
     try {
       const SmartLock = (await import("@/models/smartlock")).default;
+      const AccessLog = (await import("@/models/accesslog")).default;
       const { createTemporaryPin, deleteTemporaryPin } = await import("@/lib/tuya");
-      const leaseWithPin = await Lease.findById(lease._id).select("+smartLockPin +smartLockPinId");
       const lock =
-        (await SmartLock.findOne({ listingId: lease.listingId?._id })) ||
-        (lease.listingId?.propertyId
-          ? await SmartLock.findOne({ propertyId: lease.listingId.propertyId, listingId: null })
+        (await SmartLock.findOne({ listingId: listingDoc?._id })) ||
+        (listingDoc?.propertyId
+          ? await SmartLock.findOne({ propertyId: listingDoc.propertyId, listingId: null })
           : null);
 
-      if (lock?.tuyaDeviceId && leaseWithPin?.smartLockPin) {
-        if (leaseWithPin.smartLockPinId) {
+      if (lock?.tuyaDeviceId) {
+        if (lease.smartLockPinId) {
           try {
-            await deleteTemporaryPin(lock.tuyaDeviceId, leaseWithPin.smartLockPinId);
+            await deleteTemporaryPin(lock.tuyaDeviceId, lease.smartLockPinId);
           } catch {}
         }
+
+        const pinToSync =
+          lease.smartLockPin ||
+          Array.from(crypto.getRandomValues(new Uint8Array(7)))
+            .map((n) => (n % 10).toString())
+            .join("");
+
+        const isNewlyIssued = !lease.smartLockPin;
         const pinResult = await createTemporaryPin({
           deviceId: lock.tuyaDeviceId,
-          pin: leaseWithPin.smartLockPin,
+          pin: pinToSync,
           name: `Tenant_${lease._id.toString().slice(-4)}`,
           effectiveTime: Date.now(),
           invalidTime: newEndDate.getTime(),
         });
-        if (pinResult?.id) {
-          await Lease.findByIdAndUpdate(lease._id, { smartLockPinId: pinResult.id.toString() });
+
+        await Lease.findByIdAndUpdate(lease._id, {
+          smartLockPin: pinToSync,
+          smartLockPinId: pinResult?.id?.toString() || undefined,
+        });
+
+        await AccessLog.create({
+          lockId: lock._id,
+          propertyId: lock.propertyId,
+          action: "PIN_RESET",
+          actorId: session.userId,
+          actorType: "Admin",
+          performedBy: "Admin",
+          metadata: { leaseId: lease._id },
+        });
+
+        if (isNewlyIssued) {
+          restoredNewPin = pinToSync;
         }
       }
     } catch (pinRefreshErr) {
-      console.error("[NON-FATAL] Failed to extend Tuya PIN validity on manual renewal:", pinRefreshErr);
+      console.error("[NON-FATAL] Failed to sync Tuya PIN on manual renewal:", pinRefreshErr);
     }
 
     const user = await User.findById(lease.userId).select("email name").lean();
     if (user?.email) {
+      const formattedEndDate = newEndDate.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
+
       await sendEmail({
         to: user.email,
-        subject: `Lease Renewal Confirmed: ${(lease.listingId as any)?.title || "Property"}`,
+        subject: `Lease Renewal Confirmed: ${listingDoc?.title || "Property"}`,
         react: React.createElement(RenewalConfirmationEmail, {
-          propertyTitle: (lease.listingId as any)?.title || "Property",
-          newEndDate: newEndDate.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          }),
+          propertyTitle: listingDoc?.title || "Property",
+          newEndDate: formattedEndDate,
           userName: user.name,
         }),
       }).catch((err) => console.error("Failed to send renewal confirmation email:", err));
+
+      if (restoredNewPin) {
+        await sendEmail({
+          to: user.email,
+          subject: `Room Access Restored: ${listingDoc?.title || "Property"}`,
+          react: React.createElement(LeaseActivationEmail, {
+            pin: restoredNewPin,
+            propertyTitle: listingDoc?.title || "Property",
+            userName: user.name,
+          }),
+        }).catch((err) => console.error("Failed to send restored PIN email:", err));
+      }
     }
 
     revalidatePath("/admin/manage/transactions");
     revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/access-control");
+    revalidatePath("/admin/smartlocks");
     revalidatePath("/admin/overview");
     revalidatePath("/user/dashboard");
+    revalidatePath("/explore");
 
-    return { success: true, message: "Lease renewal confirmed and extended." };
+    return {
+      success: true,
+      message: restoredNewPin
+        ? "Lease renewal confirmed and room access PIN restored."
+        : "Lease renewal confirmed and stay extended.",
+    };
   } catch (error: any) {
     console.error("[CONFIRM_MANUAL_RENEWAL]", error);
     return { success: false, error: error.message || "Failed to confirm lease renewal." };

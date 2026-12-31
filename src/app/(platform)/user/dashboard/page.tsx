@@ -118,16 +118,22 @@ export default async function DashboardPage() {
             </p>
             <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
               <Link
-                href="/user/history"
+                href={`/checkout/renew?leaseId=${expiredLease._id.toString()}`}
                 className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
               >
-                View Stay History
+                Renew Stay
+              </Link>
+              <Link
+                href="/user/history"
+                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
+              >
+                Stay History
               </Link>
               <Link
                 href="/explore"
                 className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
               >
-                Explore Properties
+                Explore
               </Link>
             </div>
           </div>

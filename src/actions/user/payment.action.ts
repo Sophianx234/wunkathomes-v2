@@ -661,7 +661,7 @@ export async function createManualRenewalPaymentAction(
       status: "Pending",
     });
 
-    revalidatePath("/admin/transactions");
+    revalidatePath("/admin/manage/transactions");
     revalidatePath("/user/dashboard");
 
     return {
