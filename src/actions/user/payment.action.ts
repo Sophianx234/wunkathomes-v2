@@ -436,12 +436,9 @@ export async function createManualBankPaymentAction(payload: {
 
     await connectToDatabase();
 
-    const applicant = await User.findById(session.userId).select("kycStatus accountStatus").lean();
+    const applicant = await User.findById(session.userId).select("accountStatus").lean();
     if (applicant?.accountStatus === "Suspended") {
       return { success: false, message: "Your account is currently suspended. Please contact support." };
-    }
-    if (applicant?.kycStatus === "Rejected") {
-      return { success: false, message: "Your account verification was declined. Please contact support before booking." };
     }
 
     const listing = await Listing.findById(validated.listingId);

@@ -25,10 +25,9 @@ export async function getTenantsData() {
     .sort({ createdAt: -1 })
     .lean();
 
-  // Filter out leases where the user's KYC was rejected (matches old onboarding logic)
-  const validLeases = rawLeases.filter(
-    (lease: any) => lease.userId && lease.userId.kycStatus !== 'Rejected'
-  );
+  // Include all leases with a valid user (even if a prior KYC was Rejected,
+  // unless the account is Suspended, non-suspended users can re-book and re-onboard).
+  const validLeases = rawLeases.filter((lease: any) => Boolean(lease.userId));
   
   // 2. Solve the N+1 Query Problem for Transactions
   const leaseIds = validLeases.map((l: any) => l._id);
