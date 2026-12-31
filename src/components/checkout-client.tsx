@@ -24,6 +24,14 @@ import { createManualBankPaymentAction } from "@/actions/user/payment.action"
 import { calculateListingSecurityDeposit } from "@/lib/lease-utils"
 import { LoginModal } from "@/components/login-modal"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { TenancyDocument } from "@/components/lease-document viewer"
 
 interface CheckoutClientProps {
@@ -98,6 +106,7 @@ export default function CheckoutClient({
   })
   const [moveInDate, setMoveInDate] = useState(defaultDate)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [isAgreementOpen, setIsAgreementOpen] = useState(false)
   const [agreedToTerms, setAgreedToTerms] = useState(false)
   const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false)
 
@@ -168,15 +177,25 @@ export default function CheckoutClient({
     }
   };
 
-  // Form Submit Handler -> Initiates Reservation & Moves to Step 4
-  const handleProceedToPayment = async (e: React.FormEvent) => {
+  // Form Submit Handler -> Validates details & opens Tenancy Agreement Modal
+  const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!formData.email || !formData.legalName || !formData.phone || !moveInDate) {
       toast.error("Please complete all required details.");
       return;
     }
 
+    if (!currentUser) {
+      toast.error("Please log in to proceed.");
+      return;
+    }
+
+    setIsAgreementOpen(true);
+  };
+
+  // Modal Accept Handler -> Initiates Reservation & Moves to Payment Instructions
+  const handleAcceptAndCreateReservation = async () => {
     if (!agreedToTerms) {
       toast.error("Please review and agree to the Tenancy Agreement.");
       return;
@@ -199,6 +218,7 @@ export default function CheckoutClient({
       });
 
       if (result.success && result.reference) {
+        setIsAgreementOpen(false);
         setBookingReference(result.reference);
         setStep("PAYMENT_INSTRUCTIONS");
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -376,62 +396,20 @@ export default function CheckoutClient({
                   </div>
                 </div>
 
-                {/* Terms and Signature Section */}
-                <div className="bg-white p-3 md:p-6 rounded-lg border border-zinc-200/60 w-full max-w-full box-border">
-                  <h2 className="text-xs md:text-sm font-bold uppercase tracking-widest mb-3 md:mb-4 border-b border-zinc-200/60 pb-2 md:pb-3 flex items-center justify-between">
-                    Tenancy Agreement
-                  </h2>
-                  
-                  <div 
-                    className="w-full h-[360px] md:h-[450px] overflow-y-auto border border-zinc-200 rounded-md mb-4 bg-zinc-50/30 p-2 md:p-4 relative"
-                    onScroll={handleAgreementScroll}
-                  >
-                    <div className="max-w-none text-xs md:text-sm text-slate-800">
-                      <TenancyDocument selectedActivation={draftActivation as any} showNav={false} isModal={true} onBack={() => {}} />
-                    </div>
-                    {!hasScrolledToBottom && (
-                      <div className="sticky bottom-0 left-0 right-0 bg-gradient-to-t from-white via-white/90 to-transparent pt-10 pb-3 flex justify-center pointer-events-none">
-                        <span className="bg-black text-white text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-2 shadow-sm animate-pulse">
-                          Scroll to bottom to agree <HugeiconsIcon icon={ArrowDown01Icon} size={14} />
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <div className="flex items-start space-x-3">
-                      <Checkbox 
-                        id="terms" 
-                        checked={agreedToTerms}
-                        onCheckedChange={(checked) => setAgreedToTerms(checked as boolean)}
-                        disabled={!hasScrolledToBottom}
-                        className="mt-1 disabled:opacity-50"
-                      />
-                      <label 
-                        htmlFor="terms" 
-                        className={`text-xs md:text-sm leading-relaxed ${!hasScrolledToBottom ? 'text-zinc-400 cursor-not-allowed' : 'text-zinc-600 cursor-pointer'}`}
-                      >
-                        I, <strong>{formData.legalName || "[Full Legal Name]"}</strong>, acknowledge that I have reviewed the Standard Tenancy Agreement. I agree to be legally bound by its terms, which will take effect upon verified payment.
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
                 {/* Submit Button */}
                 {currentUser ? (
                   <div className="w-full">
                     <Button 
                       type="submit"
-                      disabled={isProcessing || !agreedToTerms}
+                      disabled={isProcessing}
                       className="w-full py-6 bg-black text-white hover:bg-black/90 font-bold tracking-tight text-sm md:text-base rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed"
                     >
-                      {isProcessing && <HugeiconsIcon icon={Loading03Icon} size={18} className="animate-spin" />}
-                      {isProcessing ? "Initiating Reservation..." : buttonText}
+                      {buttonText}
                     </Button>
                     
                     <p className="text-xs text-slate-500 text-center flex items-center justify-center gap-1.5 mt-3 leading-relaxed">
                       <Lock size={14} className="text-slate-500" />
-                      Zero platform charges. Pay securely via direct Bank Transfer or MoMo.
+                      You will review and accept the Tenancy Agreement before payment details appear.
                     </p>
                   </div>
                 ) : (
@@ -460,16 +438,27 @@ export default function CheckoutClient({
             <div className="space-y-5 animate-in fade-in duration-200">
               
               {/* Header */}
-              <div>
-                <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-widest mb-1.5">
-                  Step 2 of 2 · Transfer & Confirm
-                </p>
-                <h1 className="text-xl md:text-3xl font-bold tracking-tight text-zinc-900 mb-1.5">
-                  Payment Instructions
-                </h1>
-                <p className="text-xs md:text-sm text-zinc-500 leading-relaxed">
-                  Transfer the exact rent amount using the details below. Once sent, share your payment confirmation on WhatsApp to finalize your tenancy.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold text-zinc-400 uppercase tracking-widest mb-1.5">
+                    Step 2 of 2 · Transfer &amp; Confirm
+                  </p>
+                  <h1 className="text-xl md:text-3xl font-bold tracking-tight text-zinc-900 mb-1.5">
+                    Payment Instructions
+                  </h1>
+                  <p className="text-xs md:text-sm text-zinc-500 leading-relaxed">
+                    Transfer the exact rent amount using the details below. Once sent, share your payment confirmation on WhatsApp to finalize your tenancy.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsAgreementOpen(true)}
+                  className="shrink-0 h-8 text-xs font-medium border-zinc-200 text-zinc-700"
+                >
+                  Review Agreement
+                </Button>
               </div>
 
               {/* 1. Essential Summary Card: Amount & Reference */}
@@ -716,6 +705,98 @@ export default function CheckoutClient({
         </div>
 
       </div>
+
+      {/* TENANCY AGREEMENT REVIEW & ACCEPTANCE MODAL */}
+      <Dialog open={isAgreementOpen} onOpenChange={setIsAgreementOpen}>
+        <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-white rounded-xl border border-zinc-200/80">
+          <DialogHeader className="px-6 pt-5 pb-4 border-b border-zinc-200/80 text-left">
+            <DialogTitle className="text-base md:text-lg font-semibold text-zinc-900">
+              Standard Tenancy Agreement
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500 mt-0.5">
+              Please review the full agreement for {listing?.title || "this property"} before proceeding to payment.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div
+            className="max-h-[58vh] overflow-y-auto px-4 md:px-6 py-4 bg-zinc-50/40 relative"
+            onScroll={handleAgreementScroll}
+          >
+            <div className="max-w-none text-xs md:text-sm text-slate-800">
+              <TenancyDocument
+                selectedActivation={draftActivation as any}
+                showNav={false}
+                isModal={true}
+                onBack={() => setIsAgreementOpen(false)}
+              />
+            </div>
+
+            {!hasScrolledToBottom && step === "DETAILS" && (
+              <div className="sticky bottom-0 left-0 right-0 bg-gradient-to-t from-white via-white/90 to-transparent pt-8 pb-2 flex justify-center pointer-events-none">
+                <span className="bg-black text-white text-[10px] md:text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-2 shadow-sm animate-pulse">
+                  Scroll to bottom to agree <HugeiconsIcon icon={ArrowDown01Icon} size={14} />
+                </span>
+              </div>
+            )}
+          </div>
+
+          {step === "DETAILS" ? (
+            <DialogFooter className="px-6 py-4 bg-zinc-50 border-t border-zinc-200/80 flex-col sm:flex-col gap-4">
+              <div className="flex items-start space-x-3 w-full">
+                <Checkbox
+                  id="modal-terms"
+                  checked={agreedToTerms}
+                  onCheckedChange={(checked) => setAgreedToTerms(checked as boolean)}
+                  disabled={!hasScrolledToBottom}
+                  className="mt-1 disabled:opacity-50"
+                />
+                <label
+                  htmlFor="modal-terms"
+                  className={`text-xs leading-relaxed ${
+                    !hasScrolledToBottom
+                      ? "text-zinc-400 cursor-not-allowed"
+                      : "text-zinc-700 cursor-pointer"
+                  }`}
+                >
+                  I, <strong>{formData.legalName || "[Full Legal Name]"}</strong>, acknowledge that I have reviewed the Standard Tenancy Agreement. I agree to be legally bound by its terms, which will take effect upon verified payment.
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 w-full">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setIsAgreementOpen(false)}
+                  className="h-9 text-xs text-zinc-600"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={isProcessing || !agreedToTerms}
+                  onClick={handleAcceptAndCreateReservation}
+                  className="h-9 px-5 text-xs font-semibold bg-black hover:bg-black/90 text-white disabled:opacity-50"
+                >
+                  {isProcessing && (
+                    <HugeiconsIcon icon={Loading03Icon} size={14} className="animate-spin mr-1.5" />
+                  )}
+                  {isProcessing ? "Initiating Reservation..." : "Accept & View Payment Details"}
+                </Button>
+              </div>
+            </DialogFooter>
+          ) : (
+            <DialogFooter className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-200/80">
+              <Button
+                type="button"
+                onClick={() => setIsAgreementOpen(false)}
+                className="h-8 px-4 text-xs bg-zinc-900 hover:bg-zinc-800 text-white"
+              >
+                Close
+              </Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
     </main>
   )
 }
