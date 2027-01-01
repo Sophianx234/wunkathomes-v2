@@ -368,18 +368,18 @@ export default function PropertiesClient({
                 />
               </span>
             </div>
-            <h3 className="text-lg md:text-2xl font-black text-black uppercase tracking-tight mb-1 md:mb-2 break-words">
-              No Assets Found
+            <h3 className="text-xl font-bold text-zinc-900 mb-2">
+              No properties found
             </h3>
-            <p className="text-[10px] md:text-sm text-zinc-500 font-medium mb-4 md:mb-8 max-w-xs md:max-w-sm px-2 break-words leading-relaxed">
+            <p className="text-zinc-500 max-w-md mb-8 leading-relaxed px-2">
               We currently do not have any properties matching your exact
-              specifications in our portfolio.
+              specifications. Try adjusting or clearing your filters.
             </p>
             <button
               onClick={() => {
                 router.push("/properties", { scroll: false });
               }}
-              className="px-4 py-2.5 md:px-8 md:py-4 bg-black text-white font-bold uppercase tracking-widest text-[9px] md:text-xs hover:bg-zinc-800 transition-colors duration-300 shrink-0"
+              className="bg-zinc-950 hover:bg-zinc-800 text-white px-8 py-3.5 rounded-lg font-medium transition-colors"
             >
               Clear All Filters
             </button>
