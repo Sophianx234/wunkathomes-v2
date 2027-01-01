@@ -71,6 +71,22 @@ export default function NavbarClient({ user }: NavbarClientProps) {
   const { scrollY } = useScroll();
 
   const profileRef = useRef<HTMLDivElement>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleProfileMouseEnter = () => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setProfileOpen(true);
+    setMenuOpen(false);
+  };
+
+  const handleProfileMouseLeave = () => {
+    closeTimeoutRef.current = setTimeout(() => {
+      setProfileOpen(false);
+    }, 140);
+  };
 
   const toggleMenu = () => {
     setMenuOpen(!menuOpen);
@@ -295,12 +311,15 @@ export default function NavbarClient({ user }: NavbarClientProps) {
           <div
             className="hidden md:flex items-center gap-4 z-50 shrink-0 relative"
             ref={profileRef}
+            onMouseEnter={handleProfileMouseEnter}
+            onMouseLeave={handleProfileMouseLeave}
           >
             {isLoggedIn ? (
               <>
                 <button
+                  type="button"
                   onClick={toggleProfile}
-                  className="flex items-center gap-2 border-none pr-6  p-1.5 transition-all bg-white focus:outline-none  relative"
+                  className="flex items-center gap-2 border-none pr-3 p-1.5 transition-all bg-white focus:outline-none relative cursor-pointer"
                 >
                   <div className="relative">
                     {user.profilePicture ? (
@@ -324,10 +343,14 @@ export default function NavbarClient({ user }: NavbarClientProps) {
                     <div className="text-left text-[12px] font-medium text-zinc-900">
                       {user.name}
                     </div>
-                    {/* <div className="text-[10px] text-zinc-500">
-                      {user.email}
-                    </div> */}
                   </div>
+                  <HugeiconsIcon
+                    icon={ArrowDown01Icon}
+                    size={15}
+                    className={`text-zinc-500 transition-transform duration-200 ${
+                      profileOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
                 {/* Quick-Action Profile Dropdown */}
@@ -338,7 +361,7 @@ export default function NavbarClient({ user }: NavbarClientProps) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.2 }}
-                      className="absolute right-0 top-[60px] w-64 z-50"
+                      className="absolute right-0 top-full pt-3 w-64 z-50"
                     >
                       <div className="relative bg-white border border-zinc-200/60 shadow-lg rounded-xl flex flex-col py-2">
                         {/* Arrow Pointer */}
@@ -466,8 +489,9 @@ export default function NavbarClient({ user }: NavbarClientProps) {
             ) : (
               <>
                 <button
+                  type="button"
                   onClick={toggleProfile}
-                  className="flex items-center gap-2 border-none pr-6  p-1.5 transition-all bg-white focus:outline-none  relative"
+                  className="flex items-center gap-2 border-none pr-3 p-1.5 transition-all bg-white focus:outline-none relative cursor-pointer"
                 >
                   <div className="bg-zinc-100/50 p-1 rounded-full text-zinc-600">
                     <HugeiconsIcon icon={UserCircleIcon} size={24} />
@@ -475,6 +499,13 @@ export default function NavbarClient({ user }: NavbarClientProps) {
                   <div className="text-left text-[14px] font-medium text-zinc-900">
                     Account
                   </div>
+                  <HugeiconsIcon
+                    icon={ArrowDown01Icon}
+                    size={15}
+                    className={`text-zinc-500 transition-transform duration-200 ${
+                      profileOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
                 <AnimatePresence>
@@ -484,7 +515,7 @@ export default function NavbarClient({ user }: NavbarClientProps) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.2 }}
-                      className="absolute right-0 top-[60px] w-64 z-50"
+                      className="absolute right-0 top-full pt-3 w-64 z-50"
                     >
                       <div className="relative bg-white border border-zinc-200/60 shadow-lg rounded-xl flex flex-col p-2">
                         {/* Arrow Pointer */}
