@@ -4,6 +4,7 @@ import { connectToDatabase } from "@/config/DbConnect";
 import SmartLock from "@/models/smartlock";
 import Lease from "@/models/lease";
 import Listing from "@/models/listing";
+import User from "@/models/user";
 import AccessLog from "@/models/accesslog";
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
@@ -19,6 +20,11 @@ async function validateTenantAccess(leaseId: string) {
   }
 
   await connectToDatabase();
+
+  const user = await User.findById(session.userId).select("accountStatus").lean();
+  if (!user || user.accountStatus === "Suspended") {
+    throw new Error("Your account is currently suspended. Door access is disabled.");
+  }
 
   const lease = await Lease.findOne({
     _id: leaseId,
