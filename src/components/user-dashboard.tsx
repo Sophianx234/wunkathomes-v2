@@ -115,10 +115,12 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
   const [isRenewing, setIsRenewing] = useState(false);
   const [isVacating, setIsVacating] = useState(false);
   
-  const hasActiveSchedule = initialSchedule && 
-    (initialSchedule.scheduleType === 'daily' || 
-     (initialSchedule.customDates && initialSchedule.customDates.length > 0) || 
-     (initialSchedule.weeklyDays && initialSchedule.weeklyDays.length > 0));
+  const hasActiveSchedule =
+    initialSchedule &&
+    initialSchedule.status !== "cancelled" &&
+    (initialSchedule.scheduleType === "daily" ||
+      (initialSchedule.customDates && initialSchedule.customDates.length > 0) ||
+      (initialSchedule.weeklyDays && initialSchedule.weeklyDays.length > 0));
      
   const [showCleaning, setShowCleaning] = useState(!!hasActiveSchedule);
   
@@ -1023,16 +1025,12 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-3 w-full  mx-auto">
-                <div className="flex justify-end px-1">
-                  <button
-                    onClick={() => setShowCleaning(false)}
-                    className="text-xs font-medium text-zinc-400 hover:text-zinc-600 tracking-wider uppercase transition-colors"
-                  >
-                    Hide Service
-                  </button>
-                </div>
-                <CleaningScheduleClient initialSchedule={initialSchedule} />
+              <div className="flex flex-col gap-3 w-full mx-auto">
+                <CleaningScheduleClient
+                  initialSchedule={initialSchedule}
+                  onClose={() => setShowCleaning(false)}
+                  onCancelled={() => setShowCleaning(false)}
+                />
               </div>
             )}
           </div>

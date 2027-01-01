@@ -1,18 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { updateCleaningSchedule } from "@/actions/user/cleaning.action";
+import { cancelCleaningSchedule, updateCleaningSchedule } from "@/actions/user/cleaning.action";
 import { toast } from "sonner";
-import { SparklesIcon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 interface CleaningScheduleClientProps {
   initialSchedule: any;
+  onClose?: () => void;
+  onCancelled?: () => void;
 }
 
-export default function CleaningScheduleClient({ initialSchedule }: CleaningScheduleClientProps) {
+export default function CleaningScheduleClient({
+  initialSchedule,
+  onClose,
+  onCancelled,
+}: CleaningScheduleClientProps) {
+  const router = useRouter();
+  const hasInitialActive = Boolean(
+    initialSchedule &&
+      initialSchedule.status !== "cancelled" &&
+      (initialSchedule.scheduleType === "daily" ||
+        (initialSchedule.customDates && initialSchedule.customDates.length > 0) ||
+        (initialSchedule.weeklyDays && initialSchedule.weeklyDays.length > 0))
+  );
+
   const [scheduleType, setScheduleType] = useState<"custom" | "daily" | "weekly">(
     initialSchedule?.scheduleType || "custom"
   );
@@ -25,7 +43,10 @@ export default function CleaningScheduleClient({ initialSchedule }: CleaningSche
     initialSchedule?.weeklyDays || []
   );
 
+  const [isSavedSuccess, setIsSavedSuccess] = useState(hasInitialActive);
+  const [isEditing, setIsEditing] = useState(!hasInitialActive);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const toggleWeeklyDay = (day: number) => {
     if (weeklyDays.includes(day)) {
@@ -36,6 +57,15 @@ export default function CleaningScheduleClient({ initialSchedule }: CleaningSche
   };
 
   const handleSave = async () => {
+    if (scheduleType === "custom" && customDates.length === 0) {
+      toast.error("Please select at least one date.");
+      return;
+    }
+    if (scheduleType === "weekly" && weeklyDays.length === 0) {
+      toast.error("Please select at least one day of the week.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const data = {
@@ -48,15 +78,117 @@ export default function CleaningScheduleClient({ initialSchedule }: CleaningSche
       const result = await updateCleaningSchedule(data);
       if (result.success) {
         toast.success(result.message);
+        setIsSavedSuccess(true);
+        setIsEditing(false);
+        router.refresh();
       } else {
         toast.error(result.message || "Failed to update schedule.");
       }
-    } catch (error) {
+    } catch {
       toast.error("An unexpected error occurred.");
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const handleCancelService = async () => {
+    setIsCancelling(true);
+    try {
+      const result = await cancelCleaningSchedule();
+      if (result.success) {
+        toast.success(result.message);
+        setCustomDates([]);
+        setWeeklyDays([]);
+        setIsSavedSuccess(false);
+        setIsEditing(true);
+        onCancelled?.();
+        router.refresh();
+      } else {
+        toast.error(result.message || "Failed to cancel cleaning service.");
+      }
+    } catch {
+      toast.error("An unexpected error occurred.");
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const serviceLabel =
+    scheduleType === "daily"
+      ? "Daily Cleaning Service"
+      : scheduleType === "weekly"
+        ? "Weekly Cleaning Routine"
+        : "Custom Cleaning Dates";
+
+  const scheduledDaysSummary =
+    scheduleType === "daily"
+      ? "Every Day"
+      : scheduleType === "weekly"
+        ? [...weeklyDays]
+            .sort((a, b) => a - b)
+            .map((d) => DAY_NAMES[d])
+            .join(", ") || "No days selected"
+        : customDates.length > 0
+          ? [...customDates]
+              .sort((a, b) => a.getTime() - b.getTime())
+              .map((d) =>
+                d.toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })
+              )
+              .join(", ")
+          : "No dates selected";
+
+  if (isSavedSuccess && !isEditing) {
+    return (
+      <div className="bg-white border border-emerald-200/80 p-5 md:p-6 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full shadow-xs">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-10 h-10 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-lg flex items-center justify-center shrink-0">
+            <HugeiconsIcon icon={CheckmarkCircle01Icon} size={20} />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="text-sm md:text-base font-semibold text-zinc-900 tracking-tight">
+                {serviceLabel}
+              </h4>
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                Scheduled
+              </span>
+            </div>
+            <p className="text-xs md:text-sm text-zinc-600 leading-relaxed">
+              <span className="font-medium text-zinc-800">Days:</span> {scheduledDaysSummary}
+            </p>
+            <p className="text-[11px] text-zinc-400">
+              50 GHS per day · Collected after service
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isCancelling}
+            onClick={() => setIsEditing(true)}
+            className="flex-1 sm:flex-none h-9 px-4 text-xs font-medium border-zinc-200 text-zinc-700 hover:bg-zinc-50 rounded-lg"
+          >
+            Update
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isCancelling}
+            onClick={handleCancelService}
+            className="flex-1 sm:flex-none h-9 px-4 text-xs font-medium border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg"
+          >
+            {isCancelling ? "Cancelling..." : "Cancel"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-[20px] border border-zinc-200/80 shadow-sm flex flex-col w-full max-w-4xl mx-auto overflow-hidden">
@@ -203,11 +335,28 @@ export default function CleaningScheduleClient({ initialSchedule }: CleaningSche
               : "Range: Every day schedule active"}
         </div>
         <div className="flex gap-2 sm:gap-3 w-full sm:w-auto">
-          <Button variant="outline" className="flex-1 sm:flex-none h-10 bg-white text-[13px] font-medium text-zinc-700 hover:bg-zinc-50 border-zinc-200 rounded-lg px-5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => {
+              if (isSavedSuccess) {
+                setIsEditing(false);
+              } else {
+                onClose?.();
+              }
+            }}
+            className="flex-1 sm:flex-none h-10 bg-white text-[13px] font-medium text-zinc-700 hover:bg-zinc-50 border-zinc-200 rounded-lg px-5"
+          >
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isSubmitting} className="flex-1 sm:flex-none h-10 bg-black hover:bg-zinc-800 text-white text-[13px] font-medium rounded-lg px-6 shadow-sm border-0">
-            {isSubmitting ? "Saving..." : "Update schedule"}
+          <Button
+            type="button"
+            onClick={handleSave}
+            disabled={isSubmitting}
+            className="flex-1 sm:flex-none h-10 bg-black hover:bg-zinc-800 text-white text-[13px] font-medium rounded-lg px-6 shadow-sm border-0"
+          >
+            {isSubmitting ? "Saving..." : isSavedSuccess ? "Update schedule" : "Confirm schedule"}
           </Button>
         </div>
       </div>
