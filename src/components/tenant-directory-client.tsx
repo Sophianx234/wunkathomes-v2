@@ -543,29 +543,29 @@ export default function TenantDirectoryClient({
 
         {/* LIFECYCLE TABS + SEARCH BAR */}
         <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabStage)}>
-              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
-                <TabsTrigger value="active" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+          <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabStage)} className="w-full 2xl:w-auto min-w-0">
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md max-w-full overflow-x-auto justify-start">
+                <TabsTrigger value="active" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Active ({counts.active})
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Onboarding ({counts.pending})
                 </TabsTrigger>
-                <TabsTrigger value="moving_out" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="moving_out" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Moving Out ({counts.moving_out})
                 </TabsTrigger>
-                <TabsTrigger value="past" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="past" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Past ({counts.past})
                 </TabsTrigger>
-                <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   All ({counts.all})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <div className="relative flex-1 sm:w-64">
+            <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto min-w-0">
+              <div className="relative flex-1 min-w-[200px] sm:flex-initial sm:w-60">
                 <HugeiconsIcon
                   icon={Search01Icon}
                   size={14}
@@ -580,7 +580,7 @@ export default function TenantDirectoryClient({
               </div>
 
               <Select value={propertyFilter} onValueChange={setPropertyFilter}>
-                <SelectTrigger className="w-full sm:w-[155px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[155px] h-8 text-xs bg-white border-zinc-200/80">
                   <SelectValue placeholder="All Properties" />
                 </SelectTrigger>
                 <SelectContent>
@@ -594,7 +594,7 @@ export default function TenantDirectoryClient({
               </Select>
 
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[135px] h-8 text-xs bg-white border-zinc-200/80">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent>
@@ -922,7 +922,7 @@ export default function TenantDirectoryClient({
                 {selectedTenant.user.accountStatus !== "Active" && (
                   <div className="p-2.5 rounded-md flex items-center gap-2 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/70">
                     <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                    Account suspended — portal access is restricted.
+                    Account suspended. Account access has been restricted.
                   </div>
                 )}
 

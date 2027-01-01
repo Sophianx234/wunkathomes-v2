@@ -277,29 +277,29 @@ export default function TransactionsClient({
 
         {/* TABS + FILTERS + TABLE */}
         <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TxTab)}>
-              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
-                <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+          <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TxTab)} className="w-full 2xl:w-auto min-w-0">
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md max-w-full overflow-x-auto justify-start">
+                <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   All ({stats.allCount})
                 </TabsTrigger>
-                <TabsTrigger value="success" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="success" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Cleared ({stats.successCount})
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="pending" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Pending ({stats.pendingCount})
                 </TabsTrigger>
-                <TabsTrigger value="refunds" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="refunds" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Refunds ({stats.refundPendingCount})
                 </TabsTrigger>
-                <TabsTrigger value="failed" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm">
+                <TabsTrigger value="failed" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   Failed ({stats.failedCount})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-              <div className="relative flex-1 sm:w-60">
+            <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto min-w-0">
+              <div className="relative flex-1 min-w-[200px] sm:flex-initial sm:w-56">
                 <HugeiconsIcon
                   icon={Search01Icon}
                   size={14}
@@ -314,7 +314,7 @@ export default function TransactionsClient({
               </div>
 
               <Select value={channelFilter} onValueChange={setChannelFilter}>
-                <SelectTrigger className="w-full sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80 capitalize">
+                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80 capitalize">
                   <SelectValue placeholder="All Channels" />
                 </SelectTrigger>
                 <SelectContent>
@@ -328,7 +328,7 @@ export default function TransactionsClient({
               </Select>
 
               <Select value={purposeFilter} onValueChange={setPurposeFilter}>
-                <SelectTrigger className="w-full sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
                   <SelectValue placeholder="All Purposes" />
                 </SelectTrigger>
                 <SelectContent>
