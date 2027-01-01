@@ -39,6 +39,9 @@ export default async function RenewPage({ searchParams }: RenewPageProps) {
   if (!existingLease) notFound();
 
   const userRecord = await User.findById(session.userId).lean().exec();
+  if (userRecord?.accountStatus === "Suspended") {
+    redirect("/api/auth/logout?reason=suspended");
+  }
 
   const existingPendingTx = await Transaction.findOne({
     leaseId: existingLease._id,

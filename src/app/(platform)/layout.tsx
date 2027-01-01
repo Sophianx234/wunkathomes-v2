@@ -8,6 +8,8 @@ import SupportWidget from "@/components/support-widget";
 import { getSession } from "@/lib/session";
 import { StoreInitializer } from "@/lib/session-initializer";
 import { Toaster } from "@/components/ui/sonner";
+import { connectToDatabase } from "@/config/DbConnect";
+import User from "@/models/user";
 
 const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
@@ -35,7 +37,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const sessionUser = await getSession()
+  let sessionUser = await getSession();
+  if (sessionUser?.userId) {
+    await connectToDatabase();
+    const dbUser = await User.findById(sessionUser.userId)
+      .select("accountStatus")
+      .lean();
+    if (!dbUser || dbUser.accountStatus === "Suspended") {
+      sessionUser = null;
+    }
+  }
   return (
     <html
       lang="en"

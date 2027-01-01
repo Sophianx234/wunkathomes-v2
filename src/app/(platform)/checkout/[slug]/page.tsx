@@ -73,6 +73,10 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
   if (session && session.userId) {
     const userRecord = await User.findById(session.userId).lean().exec();
 
+    if (userRecord?.accountStatus === "Suspended") {
+      redirect("/api/auth/logout?reason=suspended");
+    }
+
     if (userRecord) {
       currentUser = {
         name: userRecord.name || "",

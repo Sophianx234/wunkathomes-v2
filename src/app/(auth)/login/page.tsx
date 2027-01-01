@@ -1,10 +1,22 @@
 "use client"
 
 import { Suspense } from "react"
+import { useSearchParams } from "next/navigation"
 import { LoginForm } from "@/components/login-form"
 import Logo from "@/components/logo"
 
 import { AuthFormSkeleton } from "@/components/ui/auth-form-skeleton"
+
+function SuspendedNotice() {
+  const searchParams = useSearchParams();
+  if (searchParams.get("suspended") !== "1") return null;
+
+  return (
+    <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 text-center">
+      Your account has been suspended. Please contact support.
+    </div>
+  );
+}
 
 export default function LoginPage() {
   return (
@@ -16,6 +28,7 @@ export default function LoginPage() {
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-xs">
             <Suspense fallback={<AuthFormSkeleton />}>
+              <SuspendedNotice />
               <LoginForm />
             </Suspense>
           </div>
