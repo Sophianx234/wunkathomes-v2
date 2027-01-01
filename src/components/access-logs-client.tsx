@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -16,6 +17,9 @@ import {
   ChevronRight,
   Activity,
   Download,
+  ArrowUpRight,
+  Lock,
+  Building2,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -63,6 +67,9 @@ export interface AccessLogRecord {
     id: string;
     name?: string | null;
     unitTitle?: string | null;
+    unitSlug?: string | null;
+    unitImage?: string | null;
+    status?: string;
     deviceId: string;
   } | null;
   metadata: {
@@ -644,56 +651,197 @@ export default function AccessLogsClient({
 
       {/* EVENT INSPECTOR SHEET */}
       <Sheet open={!!selectedLog} onOpenChange={(open) => !open && setSelectedLog(null)}>
-        <SheetContent side="right" className="w-full sm:max-w-md p-0 bg-white border-l border-zinc-200 flex flex-col font-sans">
+        <SheetContent side="right" className="w-full sm:max-w-lg p-0 bg-white border-l border-zinc-200 flex flex-col font-sans">
           {selectedLog && (
             <>
-              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1.5">
+              <SheetHeader className="px-6 py-4 border-b border-zinc-200/80 bg-zinc-50/50 space-y-1">
                 <SheetTitle className="text-base font-semibold text-zinc-900 pr-6">
                   {selectedLog.action.replace(/_/g, " ")}
                 </SheetTitle>
                 <SheetDescription className="text-xs text-zinc-500 font-mono">
-                  {new Date(selectedLog.createdAt).toLocaleString()}
+                  {new Date(selectedLog.createdAt).toLocaleString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })}
                 </SheetDescription>
               </SheetHeader>
 
               <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-                <div className="rounded-lg border border-zinc-200/80 bg-white divide-y divide-zinc-100">
-                  <div className="flex justify-between py-2.5 px-4">
-                    <span className="text-zinc-500">Actor</span>
-                    <span className="font-medium text-zinc-900">
-                      {selectedLog.actor?.name || selectedLog.performedBy || "System"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between py-2.5 px-4">
-                    <span className="text-zinc-500">Actor Type</span>
-                    <span className="font-medium text-zinc-900">{selectedLog.actorType}</span>
-                  </div>
-                  {selectedLog.actor?.email && (
-                    <div className="flex justify-between py-2.5 px-4">
-                      <span className="text-zinc-500">Email</span>
-                      <span className="text-zinc-900">{selectedLog.actor.email}</span>
+                {/* PROPERTY / UNIT CARD */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-12 w-12 rounded-md border border-zinc-200/80 bg-zinc-100 overflow-hidden shrink-0 flex items-center justify-center">
+                      {selectedLog.lock?.unitImage ? (
+                        <img
+                          src={selectedLog.lock.unitImage}
+                          alt={selectedLog.lock.unitTitle || "Property"}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Building2 className="w-5 h-5 text-zinc-400" />
+                      )}
                     </div>
-                  )}
-                  <div className="flex justify-between py-2.5 px-4">
-                    <span className="text-zinc-500">Property</span>
-                    <span className="font-medium text-zinc-900">
-                      {selectedLog.property?.location || "Unknown"}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Property &amp; Unit
+                      </p>
+                      <p className="text-xs font-semibold text-zinc-900 truncate mt-0.5">
+                        {selectedLog.lock?.unitTitle || selectedLog.property?.location || "Unknown Unit"}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 truncate">
+                        {selectedLog.property?.location || "Location unavailable"}
+                      </p>
+                    </div>
                   </div>
-                  {(selectedLog.lock?.unitTitle || selectedLog.lock?.name) && (
-                    <div className="flex justify-between py-2.5 px-4">
-                      <span className="text-zinc-500">Unit / Door Lock</span>
-                      <span className="font-medium text-zinc-900">
-                        {selectedLog.lock?.unitTitle || selectedLog.lock?.name}
+                  {selectedLog.lock?.unitSlug && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-[11px] shrink-0 border-zinc-200/80"
+                    >
+                      <Link href={`/admin/properties/${selectedLog.lock.unitSlug}`}>
+                        View Unit
+                        <ArrowUpRight className="w-3 h-3 ml-1" />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+
+                {/* ACTOR / USER CARD */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {selectedLog.actor ? (
+                      <Avatar className="h-10 w-10 border border-zinc-200/80 shrink-0">
+                        <AvatarImage
+                          src={selectedLog.actor.profilePicture}
+                          alt={selectedLog.actor.name}
+                        />
+                        <AvatarFallback className="text-xs font-medium bg-zinc-100 text-zinc-700">
+                          {selectedLog.actor.name.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
+                    ) : (
+                      <div className="h-10 w-10 rounded-full border border-zinc-200/80 bg-zinc-100 flex items-center justify-center shrink-0">
+                        <Shield className="w-4 h-4 text-zinc-500" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs font-semibold text-zinc-900 truncate">
+                          {selectedLog.actor?.name || selectedLog.performedBy || "System"}
+                        </p>
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200/60">
+                          {selectedLog.actorType}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+                        {selectedLog.actor?.email || "Automated / Hardware Event"}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedLog.actorType === "Tenant" ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-[11px] shrink-0 border-zinc-200/80"
+                    >
+                      <Link
+                        href={
+                          selectedLog.metadata?.leaseId
+                            ? `/admin/manage/tenants/${selectedLog.metadata.leaseId}/edit`
+                            : "/admin/manage/tenants"
+                        }
+                      >
+                        View Tenant
+                        <ArrowUpRight className="w-3 h-3 ml-1" />
+                      </Link>
+                    </Button>
+                  ) : selectedLog.actorType === "Admin" ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-[11px] shrink-0 border-zinc-200/80"
+                    >
+                      <Link href="/admin/manage/team">
+                        Team
+                        <ArrowUpRight className="w-3 h-3 ml-1" />
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
+
+                {/* SMART LOCK CARD */}
+                {selectedLog.lock && (
+                  <div className="rounded-lg border border-zinc-200/80 bg-white p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="h-9 w-9 rounded-md border border-zinc-200/80 bg-zinc-50 flex items-center justify-center shrink-0">
+                          <Lock className="w-4 h-4 text-zinc-600" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-zinc-900 truncate">
+                            {selectedLog.lock.name || "Smart Lock"}
+                          </p>
+                          <p className="text-[11px] font-mono text-zinc-500 truncate">
+                            {selectedLog.lock.deviceId}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-medium border ${
+                          selectedLog.lock.status === "online"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200/70"
+                            : "bg-zinc-100 text-zinc-600 border-zinc-200/80"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            selectedLog.lock.status === "online" ? "bg-emerald-500" : "bg-zinc-400"
+                          }`}
+                        />
+                        {selectedLog.lock.status || "offline"}
                       </span>
                     </div>
-                  )}
-                  {selectedLog.lock?.deviceId && (
-                    <div className="flex justify-between py-2.5 px-4">
-                      <span className="text-zinc-500">Lock Device ID</span>
-                      <span className="font-mono text-zinc-900">{selectedLog.lock.deviceId}</span>
+                    <div className="flex items-center gap-2 pt-1 border-t border-zinc-100">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px] flex-1 border-zinc-200/80"
+                      >
+                        <Link href="/admin/manage/access-control">
+                          Access Control
+                          <ArrowUpRight className="w-3 h-3 ml-1" />
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px] flex-1 border-zinc-200/80"
+                      >
+                        <Link href="/admin/smartlocks">
+                          Smart Locks
+                          <ArrowUpRight className="w-3 h-3 ml-1" />
+                        </Link>
+                      </Button>
                     </div>
-                  )}
+                  </div>
+                )}
+
+                {/* AUDIT METADATA */}
+                <div className="rounded-lg border border-zinc-200/80 bg-white divide-y divide-zinc-100">
+                  <div className="flex justify-between py-2.5 px-4">
+                    <span className="text-zinc-500">Event ID</span>
+                    <span className="font-mono text-zinc-700">{selectedLog.id}</span>
+                  </div>
                   {selectedLog.metadata?.targetName && (
                     <div className="flex justify-between py-2.5 px-4">
                       <span className="text-zinc-500">Target / Label</span>

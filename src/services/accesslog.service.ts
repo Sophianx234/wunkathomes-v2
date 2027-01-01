@@ -15,7 +15,7 @@ export async function getAccessLogsData() {
       path: 'lockId',
       model: SmartLock,
       select: 'name tuyaDeviceId status listingId',
-      populate: { path: 'listingId', model: Listing, select: 'title' },
+      populate: { path: 'listingId', model: Listing, select: 'title slug images' },
     })
     .sort({ createdAt: -1 })
     .limit(500)
@@ -49,6 +49,9 @@ export async function getAccessLogsData() {
         id: log.lockId._id.toString(),
         name: log.lockId.name || null,
         unitTitle: log.lockId.listingId?.title || null,
+        unitSlug: log.lockId.listingId?.slug || null,
+        unitImage: log.lockId.listingId?.images?.[0] || null,
+        status: log.lockId.status || "offline",
         deviceId: log.lockId.tuyaDeviceId || "Unknown Device",
       } : null,
       metadata: log.metadata ? {
