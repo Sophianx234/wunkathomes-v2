@@ -442,12 +442,13 @@ export default function AccessLogsClient({
                   <TableHead className="w-[200px] h-10 text-xs font-medium text-zinc-500">Actor</TableHead>
                   <TableHead className="w-[220px] h-10 text-xs font-medium text-zinc-500">Event</TableHead>
                   <TableHead className="h-10 text-xs font-medium text-zinc-500">Details</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500 text-right pr-5">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paginatedData.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-72 text-center">
+                    <TableCell colSpan={6} className="h-72 text-center">
                       <div className="flex flex-col items-center justify-center text-zinc-500">
                         <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-400 mb-2.5 border border-zinc-200/60">
                           <Search className="w-5 h-5" />
@@ -586,6 +587,22 @@ export default function AccessLogsClient({
                         ) : (
                           <span className="text-xs text-zinc-400">—</span>
                         )}
+                      </TableCell>
+
+                      {/* Actions */}
+                      <TableCell
+                        className="py-3.5 pr-5 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSelectedLog(log)}
+                          className="h-7 px-2.5 text-[11px] font-medium border-zinc-200/80 text-zinc-700 hover:bg-zinc-50"
+                        >
+                          Inspect
+                        </Button>
                       </TableCell>
 
                     </TableRow>
