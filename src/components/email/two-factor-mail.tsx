@@ -1,5 +1,4 @@
 import {
-  Button,
   Heading,
   Preview,
   Section,
@@ -20,8 +19,6 @@ export const TwoFactorEmail = ({
   const firstName = userName.trim().split(/\s+/)[0] || "there";
   const cleanCode = String(otpCode).trim();
   const digits = cleanCode.split("");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://wunkathomes.com";
-  const copyUrl = `${baseUrl}/copy-code?code=${encodeURIComponent(cleanCode)}`;
 
   return (
     <EmailLayout>
@@ -79,14 +76,6 @@ export const TwoFactorEmail = ({
           </tbody>
         </table>
 
-        <div style={{ marginTop: "20px", textAlign: "center" }}>
-          <Button
-            href={copyUrl}
-            className="bg-[#111827] text-white px-6 py-2.5 rounded-lg text-[13px] font-semibold tracking-wide inline-block text-center"
-          >
-            Copy Code
-          </Button>
-        </div>
       </Section>
 
       <Text className="text-[15px] leading-[26px] text-[#4B5563] mb-6">
