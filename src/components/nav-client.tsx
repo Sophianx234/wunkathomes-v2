@@ -524,10 +524,12 @@ export default function NavbarClient({ user }: NavbarClientProps) {
                           </div>
                           
                           <LoginModal>
-                            <Button asChild className="w-full bg-black rounded-sm hover:bg-zinc-800 text-white py-2 px-4 font-medium">
-                              <Link href="/login" className="flex items-center gap-2 justify-center w-full" onClick={() => setProfileOpen(false)}>
-                                Sign In <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
-                              </Link>
+                            <Button
+                              type="button"
+                              onClick={() => setProfileOpen(false)}
+                              className="w-full bg-black rounded-sm hover:bg-zinc-800 text-white py-2 px-4 font-medium flex items-center gap-2 justify-center"
+                            >
+                              Sign In <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
                             </Button>
                           </LoginModal>
                         </div>
