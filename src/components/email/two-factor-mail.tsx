@@ -1,14 +1,11 @@
 import {
-  Body,
-  Container,
-  Head,
   Heading,
-  Html,
   Preview,
   Section,
   Text,
 } from "react-email";
 import * as React from "react";
+import { EmailLayout } from "./email-layout";
 
 interface TwoFactorEmailProps {
   userName?: string;
@@ -20,84 +17,97 @@ export const TwoFactorEmail = ({
   otpCode = "123456",
 }: TwoFactorEmailProps) => {
   const firstName = userName.trim().split(/\s+/)[0] || "there";
+  const cleanCode = String(otpCode).trim();
+  const digits = cleanCode.split("");
 
   return (
-    <Html>
-      <Head />
-      <Preview>Your WunkatHomes Admin Verification Code</Preview>
-      <Body style={main}>
-        <Container style={container}>
-          <Heading style={h1}>Login Verification</Heading>
-          <Text style={text}>Hi {firstName},</Text>
-          <Text style={text}>
-            We detected a login attempt to the WunkatHomes Admin Portal. Please use the following 6-digit verification code to complete your login.
-          </Text>
-          <Section style={codeContainer}>
-            <Text style={code}>{otpCode}</Text>
-          </Section>
-          <Text style={text}>
-            This code will expire in 5 minutes. If you did not attempt to log in, please ignore this email or secure your account.
-          </Text>
-          <Text style={footer}>
-            WunkatHomes Security Team
-          </Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout>
+      <Preview>Your WunkatHomes Admin Verification Code: {cleanCode}</Preview>
+
+      <Heading className="text-[24px] font-semibold text-[#111827] m-0 mb-6 tracking-tight leading-tight">
+        Login verification
+      </Heading>
+
+      <Text className="text-[15px] leading-[26px] text-[#4B5563] mb-6">
+        Hi {firstName},
+      </Text>
+
+      <Text className="text-[15px] leading-[26px] text-[#4B5563] mb-8">
+        We detected a login attempt to the WunkatHomes Admin Portal. Please enter the 6-digit verification code below to complete your login:
+      </Text>
+
+      <Section className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl px-4 py-7 mb-8 text-center">
+        <table
+          role="presentation"
+          cellPadding={0}
+          cellSpacing={0}
+          style={{ margin: "0 auto", borderCollapse: "separate" }}
+        >
+          <tbody>
+            <tr>
+              {digits.map((digit, index) => (
+                <React.Fragment key={index}>
+                  <td
+                    align="center"
+                    valign="middle"
+                    style={{
+                      width: "44px",
+                      height: "52px",
+                      backgroundColor: "#FFFFFF",
+                      border: "1.5px solid #D1D5DB",
+                      borderRadius: "10px",
+                      fontSize: "24px",
+                      fontWeight: 700,
+                      color: "#111827",
+                      fontFamily:
+                        'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+                      textAlign: "center",
+                      lineHeight: "50px",
+                    }}
+                  >
+                    {digit}
+                  </td>
+                  {index < digits.length - 1 && (
+                    <td style={{ width: "8px" }} aria-hidden="true" />
+                  )}
+                </React.Fragment>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+
+        <Text className="text-[12px] leading-[18px] text-[#6B7280] m-0 mt-5 mb-2">
+          Double-click or tap and hold to copy the full code:
+        </Text>
+
+        <div style={{ textAlign: "center" }}>
+          <span
+            style={{
+              display: "inline-block",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E5E7EB",
+              borderRadius: "6px",
+              padding: "6px 14px",
+              fontSize: "14px",
+              fontWeight: 600,
+              letterSpacing: "0.2em",
+              color: "#111827",
+              fontFamily:
+                'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+              userSelect: "all",
+              WebkitUserSelect: "all",
+            }}
+          >
+            {cleanCode}
+          </span>
+        </div>
+      </Section>
+
+      <Text className="text-[15px] leading-[26px] text-[#4B5563] mb-6">
+        This code will expire in 5 minutes. If you did not attempt to log in, please ignore this email or secure your account immediately.
+      </Text>
+    </EmailLayout>
   );
 };
 
 export default TwoFactorEmail;
-
-const main = {
-  backgroundColor: "#f6f9fc",
-  fontFamily:
-    '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Ubuntu,sans-serif',
-};
-
-const container = {
-  backgroundColor: "#ffffff",
-  margin: "0 auto",
-  padding: "40px 20px",
-  borderRadius: "8px",
-  boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
-  maxWidth: "600px",
-};
-
-const h1 = {
-  color: "#333",
-  fontSize: "24px",
-  fontWeight: "bold",
-  textAlign: "center" as const,
-  margin: "30px 0",
-};
-
-const text = {
-  color: "#555",
-  fontSize: "16px",
-  lineHeight: "24px",
-  marginBottom: "16px",
-};
-
-const codeContainer = {
-  background: "#f4f4f4",
-  borderRadius: "4px",
-  margin: "24px 0",
-  padding: "24px",
-  textAlign: "center" as const,
-};
-
-const code = {
-  color: "#111",
-  fontSize: "32px",
-  fontWeight: "bold",
-  letterSpacing: "8px",
-  margin: "0",
-};
-
-const footer = {
-  color: "#8898aa",
-  fontSize: "14px",
-  marginTop: "32px",
-  textAlign: "center" as const,
-};
