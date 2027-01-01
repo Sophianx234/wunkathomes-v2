@@ -298,8 +298,8 @@ export default function TransactionsClient({
               </TabsList>
             </Tabs>
 
-            <div className="flex flex-wrap items-center gap-2 w-full 2xl:w-auto min-w-0">
-              <div className="relative flex-1 min-w-[200px] sm:flex-initial sm:w-56">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full 2xl:w-auto min-w-0">
+              <div className="relative w-full sm:flex-1 sm:min-w-[200px] 2xl:flex-initial 2xl:w-56">
                 <HugeiconsIcon
                   icon={Search01Icon}
                   size={14}
@@ -314,7 +314,7 @@ export default function TransactionsClient({
               </div>
 
               <Select value={channelFilter} onValueChange={setChannelFilter}>
-                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[130px] h-8 text-xs bg-white border-zinc-200/80 capitalize">
+                <SelectTrigger className="flex-1 sm:flex-none sm:w-[135px] h-8 text-xs bg-white border-zinc-200/80 capitalize shrink-0">
                   <SelectValue placeholder="All Channels" />
                 </SelectTrigger>
                 <SelectContent>
@@ -328,7 +328,7 @@ export default function TransactionsClient({
               </Select>
 
               <Select value={purposeFilter} onValueChange={setPurposeFilter}>
-                <SelectTrigger className="w-[calc(50%-4px)] sm:w-[140px] h-8 text-xs bg-white border-zinc-200/80">
+                <SelectTrigger className="flex-1 sm:flex-none sm:w-[145px] h-8 text-xs bg-white border-zinc-200/80 shrink-0">
                   <SelectValue placeholder="All Purposes" />
                 </SelectTrigger>
                 <SelectContent>
@@ -350,7 +350,7 @@ export default function TransactionsClient({
                     setChannelFilter("all");
                     setPurposeFilter("all");
                   }}
-                  className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900"
+                  className="h-8 px-2 text-xs text-zinc-500 hover:text-zinc-900 shrink-0"
                 >
                   Reset
                 </Button>
