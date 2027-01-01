@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import {
   Camera01Icon,
   Cancel01Icon,
-  CheckmarkBadge01Icon,
   CheckmarkBadge02Icon,
   Loading03Icon,
   LockPasswordIcon,
@@ -34,7 +33,7 @@ interface InitialUser {
   countryCode: string;
 }
 
-type SettingsTab = "profile" | "password" | "verification";
+type SettingsTab = "profile" | "password";
 
 function PasswordSubmitButton() {
   const { pending } = useFormStatus();
@@ -212,16 +211,6 @@ export default function AccountSettingsForm({
       description: "Update login credentials",
       icon: LockPasswordIcon,
     },
-    ...(!isAdmin
-      ? [
-          {
-            id: "verification" as const,
-            label: "Identity Verification",
-            description: "Ghana Card verification",
-            icon: CheckmarkBadge01Icon,
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -678,12 +667,6 @@ export default function AccountSettingsForm({
                   <PasswordSubmitButton />
                 </div>
               </form>
-            )}
-
-            {activeTab === "verification" && !isAdmin && (
-              <div className="h-48 flex items-center justify-center text-zinc-500 text-xs text-center px-4">
-                Identity Verification (Ghana Card) Flow goes here.
-              </div>
             )}
           </main>
         </div>
