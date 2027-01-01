@@ -337,7 +337,11 @@ export default function TenantOnboardClient({ tenant }: { tenant: TenantRecord }
                         type="file"
                         accept="image/*"
                         capture="user"
-                        onChange={(e) => setEditFacePhoto(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setEditFacePhoto(file);
+                          if (file) setRemoveExistingFace(false);
+                        }}
                         className="hidden"
                       />
                     </label>

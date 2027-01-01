@@ -234,7 +234,11 @@ export default function TenantEditClient({ tenant }: { tenant: TenantRecord }) {
                         type="file" 
                         accept="image/*" 
                         capture="user"
-                        onChange={(e) => setEditFacePhoto(e.target.files?.[0] || null)}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setEditFacePhoto(file);
+                          if (file) setRemoveExistingFace(false);
+                        }}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" 
                       />
                     </div>
@@ -273,7 +277,6 @@ export default function TenantEditClient({ tenant }: { tenant: TenantRecord }) {
                   </div>
 
                   <div className="p-3 bg-zinc-100/70 rounded-lg border border-zinc-200/60 flex items-start gap-2.5">
-                    <HugeiconsIcon icon={Shield02Icon} size={16} className="text-zinc-600 shrink-0 mt-0.5" />
                     <p className="text-[11px] leading-relaxed text-zinc-600">
                       <strong className="text-zinc-900 font-semibold">NIA L.I. 2523 Directive:</strong> Institutions in Ghana are prohibited from scanning, photocopying, or retaining physical card images. Inspect the card directly and confirm the National ID number.
                     </p>

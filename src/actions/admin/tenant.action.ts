@@ -138,8 +138,8 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
     };
     if (rawName) updatePayload.name = rawName.trim();
     if (rawPhone) updatePayload.phone = rawPhone.trim();
-    if (removeFacePhoto) updatePayload.idVerificationPhotoUrl = "";
-    else if (facePhotoUrl) updatePayload.idVerificationPhotoUrl = facePhotoUrl;
+    if (facePhotoUrl) updatePayload.idVerificationPhotoUrl = facePhotoUrl;
+    else if (removeFacePhoto) updatePayload.idVerificationPhotoUrl = "";
 
     // 1. Mark User as Verified and Save the ID Number & Face Photo
     const user = await User.findByIdAndUpdate(
@@ -234,7 +234,7 @@ export async function verifyAndOnboardTenantAction(formData: FormData) {
       }).catch(err => console.error("Failed to send activation email", err));
     }
 
-    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/tenants", "layout");
     revalidatePath("/admin/overview");
     revalidatePath("/admin/manage/transactions");
     revalidatePath("/admin/manage/access-control");
@@ -288,18 +288,18 @@ export async function updateTenantDetailsAction(formData: FormData) {
 
     const { uploadToCloudinary } = await import("@/lib/cloudinary");
 
-    if (removeFacePhoto) {
-      user.idVerificationPhotoUrl = "";
-    } else if (facePhotoFile && facePhotoFile.size > 0) {
+    if (facePhotoFile && facePhotoFile.size > 0) {
       const facePhotoUrl = await uploadToCloudinary(facePhotoFile, "wunkathomes/kyc/faces");
       user.idVerificationPhotoUrl = facePhotoUrl;
+    } else if (removeFacePhoto) {
+      user.idVerificationPhotoUrl = "";
     }
 
     await user.save();
     
     const { revalidatePath } = await import("next/cache");
     revalidatePath("/admin/tenants");
-    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/tenants", "layout");
 
     return { success: true, message: "Tenant details successfully updated." };
   } catch (error: any) {
@@ -407,7 +407,7 @@ export async function rejectTenantOnboardingAction(formData: FormData) {
     }
 
     const { revalidatePath } = await import("next/cache");
-    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/tenants", "layout");
     revalidatePath("/admin/overview");
     revalidatePath("/admin/manage/transactions");
     revalidatePath("/admin/manage/access-control");
@@ -684,7 +684,7 @@ export async function processMoveOutAction(leaseId: string) {
     }
 
     const { revalidatePath } = await import("next/cache");
-    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/tenants", "layout");
     revalidatePath("/admin/overview");
     revalidatePath("/admin/smartlocks");
     revalidatePath("/admin/manage/access-control");
