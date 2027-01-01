@@ -1,4 +1,5 @@
 import {
+  Button,
   Heading,
   Preview,
   Section,
@@ -19,6 +20,8 @@ export const TwoFactorEmail = ({
   const firstName = userName.trim().split(/\s+/)[0] || "there";
   const cleanCode = String(otpCode).trim();
   const digits = cleanCode.split("");
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://wunkathomes.com";
+  const copyUrl = `${baseUrl}/copy-code?code=${encodeURIComponent(cleanCode)}`;
 
   return (
     <EmailLayout>
@@ -76,30 +79,13 @@ export const TwoFactorEmail = ({
           </tbody>
         </table>
 
-        <Text className="text-[12px] leading-[18px] text-[#6B7280] m-0 mt-5 mb-2">
-          Double-click or tap and hold to copy the full code:
-        </Text>
-
-        <div style={{ textAlign: "center" }}>
-          <span
-            style={{
-              display: "inline-block",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E5E7EB",
-              borderRadius: "6px",
-              padding: "6px 14px",
-              fontSize: "14px",
-              fontWeight: 600,
-              letterSpacing: "0.2em",
-              color: "#111827",
-              fontFamily:
-                'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-              userSelect: "all",
-              WebkitUserSelect: "all",
-            }}
+        <div style={{ marginTop: "20px", textAlign: "center" }}>
+          <Button
+            href={copyUrl}
+            className="bg-[#111827] text-white px-6 py-2.5 rounded-lg text-[13px] font-semibold tracking-wide inline-block text-center"
           >
-            {cleanCode}
-          </span>
+            Copy Code
+          </Button>
         </div>
       </Section>
 
