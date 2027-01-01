@@ -109,6 +109,15 @@ export default async function DashboardPage() {
       .lean();
 
     if (expiredLease) {
+      const { default: Transaction } = await import("@/models/transaction");
+      const pendingExpiredRenewal = (await Transaction.findOne({
+        leaseId: expiredLease._id,
+        paymentPurpose: "Lease_Renewal",
+        status: "Pending",
+      })
+        .select("reference amount")
+        .lean()) as { reference?: string; amount?: number } | null;
+
       const propertyTitle = (expiredLease.listingId as any)?.title || "your previous stay";
       return (
         <div className="min-h-[75vh] bg-white flex flex-col items-center justify-center py-20 px-4 text-center">
@@ -116,17 +125,31 @@ export default async function DashboardPage() {
             <HugeiconsIcon icon={CheckmarkBadge01Icon} size={32} className="text-zinc-400" />
           </div>
           <h2 className="text-xl font-bold text-zinc-900 mb-2">
-            Stay Completed
+            {pendingExpiredRenewal ? "Renewal Payment Under Review" : "Stay Completed"}
           </h2>
           <p className="text-zinc-500 max-w-md mb-8 leading-relaxed">
-            Your tenancy at <span className="font-medium text-zinc-900">{propertyTitle}</span> has ended and room access has been closed. You can renew your stay or review past receipts in your history.
+            {pendingExpiredRenewal ? (
+              <>
+                We have received your renewal request for{" "}
+                <span className="font-medium text-zinc-900">{propertyTitle}</span>
+                {pendingExpiredRenewal.reference ? ` (Ref: ${pendingExpiredRenewal.reference})` : ""}
+                {pendingExpiredRenewal.amount
+                  ? ` for GHS ${pendingExpiredRenewal.amount.toLocaleString()}`
+                  : ""}
+                . Our team is verifying your transfer and will restore your room access once confirmed.
+              </>
+            ) : (
+              <>
+                Your tenancy at <span className="font-medium text-zinc-900">{propertyTitle}</span> has ended and room access has been closed. You can renew your stay or review past receipts in your history.
+              </>
+            )}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href={`/checkout/renew?leaseId=${expiredLease._id.toString()}`}
               className="bg-zinc-950 hover:bg-zinc-800 text-white px-8 py-3.5 rounded-lg font-medium transition-colors flex items-center gap-2"
             >
-              Renew Stay
+              {pendingExpiredRenewal ? "View Payment Instructions" : "Renew Stay"}
               <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
             </Link>
             <Link
@@ -176,13 +199,21 @@ export default async function DashboardPage() {
   const txns = await Transaction.find({
     leaseId: { $in: leaseIds },
   })
-    .select("leaseId reference")
+    .select("leaseId reference paymentPurpose status amount")
     .lean();
 
   const txnMap = new Map<string, string>();
+  const pendingRenewalMap = new Map<string, { reference: string; amount: number }>();
   txns.forEach((t: any) => {
     if (t.leaseId && t.reference) {
-      txnMap.set(t.leaseId.toString(), t.reference);
+      const idStr = t.leaseId.toString();
+      txnMap.set(idStr, t.reference);
+      if (t.paymentPurpose === "Lease_Renewal" && t.status === "Pending") {
+        pendingRenewalMap.set(idStr, {
+          reference: t.reference,
+          amount: t.amount || 0,
+        });
+      }
     }
   });
 
@@ -240,6 +271,7 @@ export default async function DashboardPage() {
         endDate: endDate ? new Date(endDate).toISOString() : undefined,
         smartLockPin: (isMoveInReached && dbLease.status === "Active") ? dbLease.smartLockPin : undefined,
         intentToVacate: dbLease.intentToVacate || false,
+        pendingRenewal: pendingRenewalMap.get(dbLease._id.toString()) || null,
         signatureAudit: {
           isSigned: dbLease.signatureAudit?.isSigned || false,
         },

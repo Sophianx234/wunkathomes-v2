@@ -76,6 +76,7 @@ export interface DashboardProps {
       endDate?: string;
       smartLockPin?: string;
       intentToVacate: boolean;
+      pendingRenewal?: { reference: string; amount: number } | null;
       signatureAudit: { isSigned: boolean };
     };
     listing: {
@@ -376,6 +377,38 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
             >
               Send Receipt via WhatsApp
             </a>
+          </div>
+        )}
+
+        {/* 1A-2. PENDING LEASE RENEWAL BANNER */}
+        {lease.pendingRenewal && !isPendingVerification && (
+          <div className="bg-white border border-amber-200/80 p-4 md:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative w-full box-border shadow-xs">
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div className="w-9 h-9 bg-amber-50 text-amber-700 border border-amber-200/60 rounded-lg flex items-center justify-center shrink-0">
+                <HugeiconsIcon icon={Clock01Icon} size={18} />
+              </div>
+              <div className="min-w-0">
+                <h4 className="text-sm font-semibold text-zinc-900 tracking-tight">
+                  Renewal Payment Pending Review
+                </h4>
+                <p className="text-xs md:text-sm text-zinc-600 font-normal leading-relaxed mt-0.5">
+                  Your lease renewal request (Ref:{" "}
+                  <span className="font-mono font-semibold text-zinc-900">
+                    {lease.pendingRenewal.reference}
+                  </span>
+                  {lease.pendingRenewal.amount > 0
+                    ? ` · GHS ${lease.pendingRenewal.amount.toLocaleString()}`
+                    : ""}
+                  ) is awaiting confirmation. Our team will extend your stay once your transfer is verified.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/checkout/renew?leaseId=${lease.id}`}
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-black text-white text-xs font-medium rounded-lg transition-transform duration-150 active:scale-[0.98]"
+            >
+              View Payment Instructions
+            </Link>
           </div>
         )}
 
