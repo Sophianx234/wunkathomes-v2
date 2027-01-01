@@ -252,7 +252,7 @@ export default function TransactionsClient({ data }: TransactionsClientProps) {
             onValueChange={(val) => setActiveTab(val as any)}
             className="w-full md:w-auto"
           >
-            <TabsList className="h-8 md:h-9 bg-zinc-100/50 border border-zinc-200/60 p-0.5 md:p-0.5 rounded-lg w-full flex overflow-x-auto hide-scrollbar">
+            <TabsList className="h-8 md:h-9 bg-zinc-100/50 border border-zinc-200/60 p-0.5 md:p-0.5 rounded-lg w-full flex overflow-x-auto overflow-y-hidden hide-scrollbar">
               <TabsTrigger
                 value="all"
                 className="text-[10px] md:text-[13px] font-medium data-[state=active]:bg-white rounded-md px-2 md:px-4 shrink-0"

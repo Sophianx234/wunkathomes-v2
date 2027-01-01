@@ -396,7 +396,7 @@ export default function ManageTeamClient({ data }: ManageTeamClientProps) {
               onValueChange={(val) => setActiveTab(val as TeamTab)}
               className="w-full lg:w-auto"
             >
-              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md w-full lg:w-auto overflow-x-auto justify-start">
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md w-full lg:w-auto overflow-x-auto overflow-y-hidden hide-scrollbar justify-start">
                 <TabsTrigger
                   value="team"
                   className="text-xs font-medium data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-xs rounded-sm px-3 h-7"

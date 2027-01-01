@@ -279,7 +279,7 @@ export default function TransactionsClient({
         <div className="bg-white border border-zinc-200/80 rounded-lg overflow-hidden">
           <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 px-4 py-2.5 border-b border-zinc-200/70 bg-zinc-50/40">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TxTab)} className="w-full 2xl:w-auto min-w-0">
-              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md max-w-full overflow-x-auto justify-start">
+              <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md max-w-full overflow-x-auto overflow-y-hidden hide-scrollbar justify-start">
                 <TabsTrigger value="all" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm shrink-0">
                   All ({stats.allCount})
                 </TabsTrigger>
