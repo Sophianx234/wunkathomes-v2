@@ -157,3 +157,11 @@
 .hide-scrollbar::-webkit-scrollbar {
   display: none; /* Chrome, Safari and Opera */
 }
+
+/* Uniform 6px (rounded-md) border radius for controls across the Admin Portal */
+.admin-portal [data-slot="button"]:not(.rounded-full),
+.admin-portal [data-slot="input"],
+.admin-portal [data-slot="select-trigger"],
+.admin-portal [data-slot="textarea"] {
+  border-radius: 0.375rem;
+}

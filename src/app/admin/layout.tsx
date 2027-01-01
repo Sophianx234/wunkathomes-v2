@@ -99,7 +99,7 @@ export default async function RootLayout({
       lang="en"
       className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", figtree.variable)}
     >
-      <body>
+      <body className="admin-portal">
       <TooltipProvider>
       <SidebarProvider
         style={
