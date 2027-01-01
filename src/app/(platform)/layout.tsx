@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import Navbar from "@/components/navbar";
 import Footer from "@/components/footer";
 import SupportWidget from "@/components/support-widget";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { StoreInitializer } from "@/lib/session-initializer";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,7 +44,10 @@ export default async function RootLayout({
     const dbUser = await User.findById(sessionUser.userId)
       .select("accountStatus")
       .lean();
-    if (!dbUser || dbUser.accountStatus === "Suspended") {
+    if (dbUser?.accountStatus === "Suspended") {
+      redirect("/api/auth/logout?reason=suspended");
+    }
+    if (!dbUser) {
       sessionUser = null;
     }
   }

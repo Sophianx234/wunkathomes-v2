@@ -1,17 +1,19 @@
 "use client"
 
 import { User, useUserStore } from "@/store/user-store"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 export function StoreInitializer({ user }: { user: User }) {
-  // Passing a callback to useState ensures this runs synchronously
-  // exactly ONCE when the component instantiates. 
-  // It completely bypasses the new useRef strict mode rules while 
-  // keeping your UI perfectly flicker-free.
+  // Synchronous initialization on first render to avoid UI flicker
   useState(() => {
     useUserStore.setState({ user, isLoggedIn: !!user })
-    return true // The actual state value doesn't matter, we just need the execution
+    return true
   })
+
+  // Keep Zustand store synced if server layout updates `user` on navigation/refresh
+  useEffect(() => {
+    useUserStore.setState({ user, isLoggedIn: !!user })
+  }, [user])
 
   return null
 }

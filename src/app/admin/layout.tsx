@@ -48,7 +48,10 @@ export default async function RootLayout({
 
   await connectToDatabase();
   const dbUser = await User.findById(session.userId).lean();
-  if (!dbUser || dbUser.accountStatus === "Suspended" || !['Admin', 'Manager'].includes(dbUser.role)) {
+  if (dbUser?.accountStatus === "Suspended") {
+    redirect("/api/auth/logout?reason=suspended");
+  }
+  if (!dbUser || !['Admin', 'Manager'].includes(dbUser.role)) {
     redirect("/login");
   }
 
