@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -14,6 +15,14 @@ import { SessionTimeoutModal } from "@/components/admin/SessionTimeoutModal";
 const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Admin Portal | WunkatHomes",
+    template: "%s | WunkatHomes",
+  },
+  description: "WunkatHomes administration, tenant onboarding, and smart lock operations portal.",
+};
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
