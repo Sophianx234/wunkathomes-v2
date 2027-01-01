@@ -496,20 +496,24 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                 <h4 className="text-sm md:text-base font-semibold text-zinc-900 tracking-tight">
                   {lease.intentToVacate
                     ? "Move-Out Scheduled"
-                    : isExpired
-                      ? "Payment Overdue: Lease Expired"
-                      : isExpiringSoon
-                        ? "Lease Renewal Due"
-                        : "Manage Lease"}
+                    : lease.pendingRenewal
+                      ? "Manage Lease"
+                      : isExpired
+                        ? "Payment Overdue: Lease Expired"
+                        : isExpiringSoon
+                          ? "Lease Renewal Due"
+                          : "Manage Lease"}
                 </h4>
                 <p className="text-xs md:text-sm text-zinc-500 font-normal mt-0.5 max-w-xl leading-relaxed">
                   {lease.intentToVacate
                     ? `Your notice to vacate is confirmed for ${endDate.toLocaleDateString()}. Please prepare for the final property inspection.`
-                    : isExpired
-                      ? "Your stay has expired. You will lose access to your room soon — please renew immediately so your door access is not revoked."
-                      : isExpiringSoon
-                        ? `Your stay ends in ${daysLeft} days — you will lose access to your room soon. Please renew now to keep your door PIN active, or submit a notice to vacate.`
-                        : `Your lease is active with ${daysLeft} days remaining. You can submit an early notice to vacate if you plan to move.`}
+                    : lease.pendingRenewal
+                      ? "Your renewal payment is currently under review. You can still submit a notice to vacate if your plans change."
+                      : isExpired
+                        ? "Your stay has expired. You will lose access to your room soon — please renew immediately so your door access is not revoked."
+                        : isExpiringSoon
+                          ? `Your stay ends in ${daysLeft} days — you will lose access to your room soon. Please renew now to keep your door PIN active, or submit a notice to vacate.`
+                          : `Your lease is active with ${daysLeft} days remaining. You can submit an early notice to vacate if you plan to move.`}
                 </p>
               </div>
             </div>
@@ -591,7 +595,7 @@ export function UserDashboard({ user, activeLeases, initialSchedule }: Dashboard
                   </AlertDialogContent>
                 </AlertDialog>
 
-                {isExpiringSoon && (
+                {isExpiringSoon && !lease.pendingRenewal && (
                   <button
                     onClick={handleRenewal}
                     disabled={isRenewing || isVacating}
