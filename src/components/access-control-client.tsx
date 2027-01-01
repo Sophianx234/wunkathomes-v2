@@ -328,11 +328,9 @@ export default function AccessControlDashboard({
             >
               <TabsList className="h-8 bg-zinc-100/80 border border-zinc-200/60 p-0.5 rounded-md">
                 <TabsTrigger value="unit" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm gap-1.5">
-                  <HugeiconsIcon icon={GridIcon} size={13} />
                   By Unit ({initialUnits.length})
                 </TabsTrigger>
                 <TabsTrigger value="tenant" className="text-xs px-3 h-7 data-[state=active]:bg-white rounded-sm gap-1.5">
-                  <HugeiconsIcon icon={UserGroupIcon} size={13} />
                   By Tenant ({initialTenants.length})
                 </TabsTrigger>
               </TabsList>
