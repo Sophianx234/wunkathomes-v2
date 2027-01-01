@@ -21,6 +21,7 @@ export function NavMain({
       title: string;
       url: string;
       icon?: React.ReactNode;
+      badge?: number;
     }[];
   }[];
 }) {
@@ -39,6 +40,7 @@ export function NavMain({
                 // Check if current route matches exactly or is a nested child route
                 const isActive =
                   pathname === item.url || pathname.startsWith(`${item.url}/`);
+                const badgeCount = item.badge ?? 0;
 
                 return (
                   <SidebarMenuItem key={item.title}>
@@ -51,9 +53,22 @@ export function NavMain({
                           : "text-zinc-600 hover:bg-zinc-100/50 hover:text-zinc-900"
                       }`}
                     >
-                      <Link href={item.url}>
-                        {item.icon}
-                        <span className="font-medium">{item.title}</span>
+                      <Link href={item.url} className="flex items-center justify-between w-full">
+                        <span className="flex items-center gap-2 min-w-0">
+                          {item.icon}
+                          <span className="font-medium truncate">{item.title}</span>
+                        </span>
+                        {badgeCount > 0 && (
+                          <span
+                            className={`ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-semibold tabular-nums shrink-0 ${
+                              isActive
+                                ? "bg-white/20 text-white"
+                                : "bg-zinc-900 text-white"
+                            }`}
+                          >
+                            {badgeCount > 99 ? "99+" : badgeCount}
+                          </span>
+                        )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

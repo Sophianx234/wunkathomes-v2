@@ -7,6 +7,12 @@ import { connectToDatabase } from "@/config/DbConnect";
 import { getSession, SessionPayload } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import User from "@/models/user";
+import Lease from "@/models/lease";
+import Tour from "@/models/tour";
+import Inquiry from "@/models/inquiry";
+import Transaction from "@/models/transaction";
+import SmartLock from "@/models/smartlock";
+import Maintenance from "@/models/maintenance";
 import { redirect } from "next/navigation";
 import { Figtree, Geist, Geist_Mono } from "next/font/google";
 import '../globals.css';
@@ -63,6 +69,31 @@ export default async function RootLayout({
     email: dbUser.email,
     avatar: dbUser.profilePicture || "/default-avatar.png", // Fallback if they haven't uploaded one
   };
+
+  const [tenants, tours, inquiries, transactions, smartlocks, maintenance] =
+    await Promise.all([
+      Lease.countDocuments({
+        $or: [
+          { status: { $in: ["Pending_Verification", "Awaiting_Admin_Approval"] } },
+          { status: "Active", intentToVacate: true },
+        ],
+      }),
+      Tour.countDocuments({ status: "Pending_Time" }),
+      Inquiry.countDocuments({ status: "Open" }),
+      Transaction.countDocuments({ status: { $in: ["Pending", "Refund_Pending"] } }),
+      SmartLock.countDocuments({ status: "offline" }),
+      Maintenance.countDocuments({ status: { $in: ["Pending", "In_Progress"] } }),
+    ]);
+
+  const badgeCounts = {
+    tenants,
+    tours,
+    inquiries,
+    transactions,
+    smartlocks,
+    maintenance,
+  };
+
   return (
     <html
       lang="en"
@@ -78,7 +109,7 @@ export default async function RootLayout({
           } as React.CSSProperties
         }
       >
-        <AppSidebar user={freshUser} variant="inset" />
+        <AppSidebar user={freshUser} badgeCounts={badgeCounts} variant="inset" />
         <SidebarInset>
           <SiteHeader />
           <div className="flex flex-1 flex-col">

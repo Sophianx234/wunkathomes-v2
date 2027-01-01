@@ -40,8 +40,18 @@ interface AuthenticatedUser {
   avatar: string;
 }
 
+export interface SidebarBadgeCounts {
+  tenants?: number;
+  tours?: number;
+  inquiries?: number;
+  transactions?: number;
+  smartlocks?: number;
+  maintenance?: number;
+}
+
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   user: AuthenticatedUser;
+  badgeCounts?: SidebarBadgeCounts;
 }
 
 const data = {
@@ -136,7 +146,24 @@ const data = {
   ],
 };
 
-export function AppSidebar({ user, ...props }: AppSidebarProps) {
+export function AppSidebar({ user, badgeCounts, ...props }: AppSidebarProps) {
+  const badgeByUrl: Record<string, number> = {
+    "/admin/manage/tenants": badgeCounts?.tenants ?? 0,
+    "/admin/manage/tours": badgeCounts?.tours ?? 0,
+    "/admin/manage/inquiries": badgeCounts?.inquiries ?? 0,
+    "/admin/manage/transactions": badgeCounts?.transactions ?? 0,
+    "/admin/smartlocks": badgeCounts?.smartlocks ?? 0,
+    "/admin/manage/maintenance": badgeCounts?.maintenance ?? 0,
+  };
+
+  const navMainWithBadges = data.navMain.map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      badge: badgeByUrl[item.url] ?? 0,
+    })),
+  }));
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -169,7 +196,7 @@ export function AppSidebar({ user, ...props }: AppSidebarProps) {
 
       <SidebarContent>
         {/* Render nested grouped primary routes */}
-        <NavMain items={data.navMain} />
+        <NavMain items={navMainWithBadges} />
 
         {/* Render utility routes at the bottom */}
         <NavSecondary items={data.navSecondary} className="mt-auto" />
