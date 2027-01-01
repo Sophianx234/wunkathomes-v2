@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/config/DbConnect";
 import Lease from "@/models/lease";
+import "@/models/user";
+import "@/models/listing";
 import SmartLock from "@/models/smartlock";
 import AccessLog from "@/models/accesslog";
 import { sendEmail } from "@/lib/resend";

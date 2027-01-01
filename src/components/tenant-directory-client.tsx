@@ -959,7 +959,7 @@ export default function TenantDirectoryClient({
                 <div className="flex-1 overflow-y-auto p-6 space-y-5">
                   {/* OVERVIEW TAB */}
                   <TabsContent value="overview" className="mt-0 space-y-5">
-                    {selectedTenant.lease.intentToVacate && (
+                    {selectedTenant.lease.intentToVacate && selectedTenant.status === "Active" && (
                       <div className="p-4 rounded-lg border border-amber-200 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
@@ -987,6 +987,19 @@ export default function TenantDirectoryClient({
                         >
                           Process Move-Out
                         </Button>
+                      </div>
+                    )}
+
+                    {selectedTenant.lease.intentToVacate && selectedTenant.status === "Expired" && (
+                      <div className="p-3.5 rounded-lg border border-zinc-200/80 bg-zinc-50 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold text-zinc-900">
+                            Move-Out Completed
+                          </p>
+                          <p className="text-[11px] text-zinc-500 mt-0.5">
+                            This stay has ended and room access has been revoked.
+                          </p>
+                        </div>
                       </div>
                     )}
 

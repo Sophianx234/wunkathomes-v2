@@ -151,7 +151,11 @@ async function triggerDemo() {
         }
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data: any = rawText;
+      try {
+        data = JSON.parse(rawText);
+      } catch {}
 
       if (response.ok) {
         console.log("🎉 Cron job executed successfully!");
@@ -163,7 +167,7 @@ async function triggerDemo() {
           console.log(" - Any Smart Lock PINs for this tenant have been wiped.");
         }
       } else {
-        console.error("❌ Cron job failed. Server responded with:", data);
+        console.error(`❌ Cron job failed (HTTP ${response.status}). Server responded with:`, data);
       }
     } catch(e: any) {
         console.log("⚠️ Could not reach the Next.js API.");
