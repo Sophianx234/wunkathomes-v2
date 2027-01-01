@@ -8,6 +8,13 @@ import "@/models/property";
 import { UserDashboard } from "@/components/user-dashboard";
 import { connectToDatabase } from "@/config/DbConnect";
 import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  Alert01Icon,
+  ArrowRight01Icon,
+  CheckmarkBadge01Icon,
+  Home09Icon,
+} from "@hugeicons/core-free-icons";
 
 export default async function DashboardPage() {
   const session = (await getSession()) as SessionPayload;
@@ -53,42 +60,41 @@ export default async function DashboardPage() {
     if (cancelledLease || dbUser.kycStatus === "Rejected") {
       const propertyTitle = (cancelledLease?.listingId as any)?.title || "your selected property";
       return (
-        <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 p-6">
-          <div className="max-w-md w-full bg-white border border-zinc-200/80 rounded-2xl p-6 md:p-8 shadow-xs space-y-4 text-center">
-            <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200/60 text-rose-600 flex items-center justify-center mx-auto font-bold text-lg">
-              !
-            </div>
-            <h1 className="text-lg font-semibold text-zinc-900">
-              {dbUser.kycStatus === "Rejected" ? "Verification Declined" : "Booking Application Cancelled"}
-            </h1>
-            <p className="text-sm text-zinc-600 leading-relaxed">
-              {dbUser.kycStatus === "Rejected"
-                ? "Your onboarding verification was declined by our team. Please contact support for assistance."
-                : `Your booking for ${propertyTitle} was cancelled${
-                    (cancelledLease as any)?.rejectionReason
-                      ? ` (${(cancelledLease as any).rejectionReason})`
-                      : ""
-                  }. The room reservation has been released.`}
+        <div className="min-h-[75vh] bg-white flex flex-col items-center justify-center py-20 px-4 text-center">
+          <div className="h-20 w-20 bg-zinc-50/50 rounded-full flex items-center justify-center mb-6 border border-zinc-200/60">
+            <HugeiconsIcon icon={Alert01Icon} size={32} className="text-zinc-400" />
+          </div>
+          <h2 className="text-xl font-bold text-zinc-900 mb-2">
+            {dbUser.kycStatus === "Rejected" ? "Verification Declined" : "Booking Application Cancelled"}
+          </h2>
+          <p className="text-zinc-500 max-w-md mb-4 leading-relaxed">
+            {dbUser.kycStatus === "Rejected"
+              ? "Your onboarding verification was declined by our team. Please contact support for assistance."
+              : `Your booking for ${propertyTitle} was cancelled${
+                  (cancelledLease as any)?.rejectionReason
+                    ? ` (${(cancelledLease as any).rejectionReason})`
+                    : ""
+                }. The room reservation has been released.`}
+          </p>
+          {refundPending && (
+            <p className="text-xs text-amber-700 font-medium max-w-md mb-6">
+              Your payment is marked as Refund Pending. Our accounts team will process your refund shortly.
             </p>
-            {refundPending && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900">
-                Your payment has been marked as <strong>Refund Pending</strong>. Our accounts team will process your refund shortly.
-              </div>
-            )}
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-              <Link
-                href="/explore"
-                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-              >
-                Explore Properties
-              </Link>
-              <Link
-                href="/user/support"
-                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-              >
-                Contact Support
-              </Link>
-            </div>
+          )}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+            <Link
+              href="/explore"
+              className="bg-zinc-950 hover:bg-zinc-800 text-white px-8 py-3.5 rounded-lg font-medium transition-colors flex items-center gap-2"
+            >
+              Explore Properties
+              <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+            </Link>
+            <Link
+              href="/user/support"
+              className="bg-white border border-zinc-200/80 hover:bg-zinc-50 text-zinc-700 px-6 py-3.5 rounded-lg font-medium transition-colors"
+            >
+              Contact Support
+            </Link>
           </div>
         </div>
       );
@@ -105,50 +111,57 @@ export default async function DashboardPage() {
     if (expiredLease) {
       const propertyTitle = (expiredLease.listingId as any)?.title || "your previous stay";
       return (
-        <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 p-6">
-          <div className="max-w-md w-full bg-white border border-zinc-200/80 rounded-2xl p-6 md:p-8 shadow-xs space-y-4 text-center">
-            <div className="w-11 h-11 rounded-xl bg-zinc-100 border border-zinc-200/80 text-zinc-700 flex items-center justify-center mx-auto font-semibold text-sm">
-              Ended
-            </div>
-            <h1 className="text-lg font-semibold text-zinc-900">
-              Stay Completed
-            </h1>
-            <p className="text-sm text-zinc-600 leading-relaxed">
-              Your tenancy at <span className="font-medium text-zinc-900">{propertyTitle}</span> has ended and room access has been closed. You can review past receipts and lease records in your history.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-              <Link
-                href={`/checkout/renew?leaseId=${expiredLease._id.toString()}`}
-                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-              >
-                Renew Stay
-              </Link>
-              <Link
-                href="/user/history"
-                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-              >
-                Stay History
-              </Link>
-              <Link
-                href="/explore"
-                className="flex-1 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-800 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors"
-              >
-                Explore
-              </Link>
-            </div>
+        <div className="min-h-[75vh] bg-white flex flex-col items-center justify-center py-20 px-4 text-center">
+          <div className="h-20 w-20 bg-zinc-50/50 rounded-full flex items-center justify-center mb-6 border border-zinc-200/60">
+            <HugeiconsIcon icon={CheckmarkBadge01Icon} size={32} className="text-zinc-400" />
+          </div>
+          <h2 className="text-xl font-bold text-zinc-900 mb-2">
+            Stay Completed
+          </h2>
+          <p className="text-zinc-500 max-w-md mb-8 leading-relaxed">
+            Your tenancy at <span className="font-medium text-zinc-900">{propertyTitle}</span> has ended and room access has been closed. You can renew your stay or review past receipts in your history.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href={`/checkout/renew?leaseId=${expiredLease._id.toString()}`}
+              className="bg-zinc-950 hover:bg-zinc-800 text-white px-8 py-3.5 rounded-lg font-medium transition-colors flex items-center gap-2"
+            >
+              Renew Stay
+              <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+            </Link>
+            <Link
+              href="/user/history"
+              className="bg-white border border-zinc-200/80 hover:bg-zinc-50 text-zinc-700 px-6 py-3.5 rounded-lg font-medium transition-colors"
+            >
+              Stay History
+            </Link>
+            <Link
+              href="/explore"
+              className="bg-white border border-zinc-200/80 hover:bg-zinc-50 text-zinc-700 px-6 py-3.5 rounded-lg font-medium transition-colors"
+            >
+              Explore
+            </Link>
           </div>
         </div>
       );
     }
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50/50 text-zinc-500 font-bold uppercase tracking-widest text-sm">
-        <div className="text-center space-y-4">
-          <p>No active leases found. Please explore properties.</p>
-          <Link href="/" className="bg-black hover:bg-zinc-900 text-white font-bold py-3 px-4 rounded">
-            Explore Properties
-          </Link>
+      <div className="min-h-[75vh] bg-white flex flex-col items-center justify-center py-20 px-4 text-center">
+        <div className="h-20 w-20 bg-zinc-50/50 rounded-full flex items-center justify-center mb-6 border border-zinc-200/60">
+          <HugeiconsIcon icon={Home09Icon} size={32} className="text-zinc-300" />
         </div>
+        <h2 className="text-xl font-bold text-zinc-900 mb-2">No active stays yet</h2>
+        <p className="text-zinc-500 max-w-md mb-8 leading-relaxed">
+          You don&apos;t have an active booking or lease right now. Start exploring to find your next home or office space.
+        </p>
+        <Link
+          href="/explore"
+          className="bg-zinc-950 hover:bg-zinc-800 text-white px-8 py-3.5 rounded-lg font-medium transition-colors flex items-center gap-2"
+        >
+          Explore Properties
+          <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
+        </Link>
       </div>
     );
   }
