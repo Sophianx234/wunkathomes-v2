@@ -364,7 +364,7 @@ export default function TransactionsClient({
                 <TableHead className="font-medium text-zinc-500 text-xs h-9">Reference</TableHead>
                 <TableHead className="font-medium text-zinc-500 text-xs h-9">Client</TableHead>
                 <TableHead className="font-medium text-zinc-500 text-xs h-9">Purpose</TableHead>
-                <TableHead className="font-medium text-zinc-500 text-xs h-9">Channel</TableHead>
+                <TableHead className="font-medium text-zinc-500 text-xs h-9 hidden xl:table-cell">Channel</TableHead>
                 <TableHead className="font-medium text-zinc-500 text-xs h-9">Amount</TableHead>
                 <TableHead className="font-medium text-zinc-500 text-xs h-9">Status</TableHead>
                 <TableHead className="font-medium text-zinc-500 text-xs h-9 text-right">Action</TableHead>
@@ -378,12 +378,12 @@ export default function TransactionsClient({
                   onClick={() => openTxInspector(tx)}
                 >
                   <TableCell className="py-3 align-middle">
-                    <p className="text-xs font-mono font-medium text-zinc-900">{tx.reference}</p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">{formatDate(tx.createdAt)}</p>
+                    <p className="text-xs font-mono font-medium text-zinc-900 truncate max-w-[140px]">{tx.reference}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5 whitespace-nowrap">{formatDate(tx.createdAt)}</p>
                   </TableCell>
 
                   <TableCell className="py-3 align-middle">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar className="h-7 w-7 border border-zinc-200/70 shrink-0">
                         <AvatarImage src={tx.user.profilePicture} />
                         <AvatarFallback className="bg-zinc-100 text-zinc-700 text-[10px] font-medium">
@@ -391,10 +391,10 @@ export default function TransactionsClient({
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-zinc-900 truncate max-w-[160px]">
+                        <p className="text-xs font-medium text-zinc-900 truncate max-w-[145px]">
                           {tx.user.name}
                         </p>
-                        <p className="text-[11px] text-zinc-500 truncate max-w-[160px]">
+                        <p className="text-[11px] text-zinc-500 truncate max-w-[145px]">
                           {tx.listing.title}
                         </p>
                       </div>
@@ -409,9 +409,13 @@ export default function TransactionsClient({
                     >
                       {tx.paymentPurpose.replace(/_/g, " ")}
                     </span>
+                    <div className="xl:hidden flex items-center gap-1 text-[11px] text-zinc-500 capitalize mt-1">
+                      {getChannelIcon(tx.channel)}
+                      <span>{tx.channel.replace(/_/g, " ")}</span>
+                    </div>
                   </TableCell>
 
-                  <TableCell className="py-3 align-middle">
+                  <TableCell className="py-3 align-middle hidden xl:table-cell">
                     <div className="inline-flex items-center gap-1.5 text-xs text-zinc-600 capitalize">
                       {getChannelIcon(tx.channel)}
                       <span>{tx.channel.replace(/_/g, " ")}</span>

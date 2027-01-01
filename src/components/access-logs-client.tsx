@@ -444,11 +444,11 @@ export default function AccessLogsClient({
             <Table>
               <TableHeader>
                 <TableRow className="bg-zinc-50/75 border-b border-zinc-100 hover:bg-zinc-50/75">
-                  <TableHead className="w-[200px] h-10 text-xs font-medium text-zinc-500 pl-5">Timestamp</TableHead>
-                  <TableHead className="w-[240px] h-10 text-xs font-medium text-zinc-500">Property & Device</TableHead>
-                  <TableHead className="w-[200px] h-10 text-xs font-medium text-zinc-500">Actor</TableHead>
-                  <TableHead className="w-[220px] h-10 text-xs font-medium text-zinc-500">Event</TableHead>
-                  <TableHead className="h-10 text-xs font-medium text-zinc-500">Details</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500 pl-5">Timestamp</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500">Property & Device</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500">Actor</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500">Event</TableHead>
+                  <TableHead className="h-10 text-xs font-medium text-zinc-500 hidden xl:table-cell">Details</TableHead>
                   <TableHead className="h-10 text-xs font-medium text-zinc-500 text-right pr-5">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -494,22 +494,22 @@ export default function AccessLogsClient({
                       </TableCell>
 
                       {/* Property & Lock */}
-                      <TableCell className="py-3.5">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-medium text-zinc-900 line-clamp-1">
+                      <TableCell className="py-3.5 max-w-[190px]">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-medium text-zinc-900 truncate">
                             {log.lock?.unitTitle || log.lock?.name || log.property?.location || "Unknown"}
                           </span>
                           <span className="text-[11px] text-zinc-400 mt-0.5 truncate">
                             {log.property?.location || "Unknown"}
-                            {log.lock?.deviceId ? ` · ${log.lock.deviceId.substring(0, 10)}...` : ""}
+                            {log.lock?.deviceId ? ` · ${log.lock.deviceId.substring(0, 8)}...` : ""}
                           </span>
                         </div>
                       </TableCell>
 
                       {/* Actor */}
-                      <TableCell className="py-3.5">
+                      <TableCell className="py-3.5 max-w-[175px]">
                         {log.actor ? (
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <Avatar className="h-8 w-8 border border-zinc-200/80 shrink-0">
                               <AvatarImage src={log.actor.profilePicture} alt={log.actor.name} />
                               <AvatarFallback className="text-[10px] font-medium bg-zinc-100 text-zinc-600">
@@ -527,7 +527,7 @@ export default function AccessLogsClient({
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-medium text-zinc-600 bg-zinc-100 border border-zinc-200/60 px-2 py-0.5 rounded-md">
+                            <span className="text-[11px] font-medium text-zinc-600 bg-zinc-100 border border-zinc-200/60 px-2 py-0.5 rounded-md truncate">
                               {log.performedBy || "System Event"}
                             </span>
                           </div>
@@ -573,10 +573,15 @@ export default function AccessLogsClient({
                             </span>
                           )}
                         </div>
+                        {log.metadata?.targetName && (
+                          <p className="xl:hidden text-[11px] text-zinc-500 mt-1 truncate max-w-[160px]">
+                            For: <span className="font-mono text-zinc-700">{log.metadata.targetName}</span>
+                          </p>
+                        )}
                       </TableCell>
 
                       {/* Details */}
-                      <TableCell className="py-3.5">
+                      <TableCell className="py-3.5 hidden xl:table-cell">
                         {log.metadata?.targetName ? (
                           <div className="flex flex-col">
                             <div className="flex items-center gap-1.5">
