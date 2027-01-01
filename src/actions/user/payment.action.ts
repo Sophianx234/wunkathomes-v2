@@ -678,3 +678,84 @@ export async function createManualRenewalPaymentAction(
     };
   }
 }
+
+/**
+ * Allows a user to cancel their own unpaid pending reservation,
+ * immediately releasing the listing back to "Available".
+ */
+export async function cancelPendingReservationAction(reference: string) {
+  try {
+    const session = await getSession();
+    if (!session || !session.userId) {
+      return { success: false, message: "Please log in to cancel this reservation." };
+    }
+
+    if (!reference) {
+      return { success: false, message: "Missing booking reference." };
+    }
+
+    await connectToDatabase();
+
+    const tx = await Transaction.findOne({
+      reference,
+      userId: session.userId,
+    });
+
+    if (!tx || !tx.leaseId) {
+      return { success: false, message: "Reservation not found." };
+    }
+
+    if (tx.status === "Success") {
+      return { success: false, message: "Paid reservations cannot be cancelled here." };
+    }
+
+    const lease = await Lease.findOne({
+      _id: tx.leaseId,
+      userId: session.userId,
+    });
+
+    if (!lease) {
+      return { success: false, message: "Associated lease not found." };
+    }
+
+    if (lease.status !== "Pending_Verification") {
+      return { success: false, message: "This reservation can no longer be cancelled." };
+    }
+
+    const hasSuccessTx = await Transaction.exists({ leaseId: lease._id, status: "Success" });
+    if (hasSuccessTx) {
+      return { success: false, message: "A verified payment exists for this reservation." };
+    }
+
+    const dbSession = await mongoose.startSession();
+    await dbSession.withTransaction(async () => {
+      lease.status = "Cancelled";
+      lease.rejectionReason = "Cancelled by applicant before payment";
+      await lease.save({ session: dbSession });
+
+      await Transaction.updateMany(
+        { leaseId: lease._id, status: "Pending" },
+        { status: "Abandoned" },
+        { session: dbSession }
+      );
+
+      await Listing.findOneAndUpdate(
+        { _id: lease.listingId, status: "Pending" },
+        { $set: { status: "Available" } },
+        { session: dbSession }
+      );
+    });
+    await dbSession.endSession();
+
+    revalidatePath("/explore");
+    revalidatePath("/user/dashboard");
+    revalidatePath("/admin/manage/tenants");
+    revalidatePath("/admin/manage/transactions");
+    revalidatePath("/admin/overview");
+
+    return { success: true, message: "Reservation cancelled and room released." };
+  } catch (error: any) {
+    console.error("[CANCEL_PENDING_RESERVATION]", error);
+    return { success: false, message: "Failed to cancel reservation." };
+  }
+}

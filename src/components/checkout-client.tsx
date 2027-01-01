@@ -20,7 +20,10 @@ import {
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { IProperty } from "@/components/property-card"
-import { createManualBankPaymentAction } from "@/actions/user/payment.action"
+import {
+  cancelPendingReservationAction,
+  createManualBankPaymentAction,
+} from "@/actions/user/payment.action"
 import { calculateListingSecurityDeposit } from "@/lib/lease-utils"
 import { LoginModal } from "@/components/login-modal"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -618,9 +621,33 @@ export default function CheckoutClient({
                   I Have Sent the Receipt
                 </Button>
 
-                <p className="text-[10px] text-center text-zinc-400 font-medium leading-relaxed pt-1">
-                  Our team verifies receipts within 1–2 hours. Your lease agreement and door PIN will be activated on your dashboard.
+                <p className="text-[10px] text-center text-zinc-500 font-medium leading-relaxed pt-1">
+                  This room is held for <strong className="text-zinc-800">6 hours</strong> while you complete your transfer. Our team verifies receipts within 1–2 hours.
                 </p>
+
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={async () => {
+                      if (!bookingReference) return;
+                      setIsProcessing(true);
+                      const res = await cancelPendingReservationAction(bookingReference);
+                      setIsProcessing(false);
+                      if (res.success) {
+                        toast.success(res.message);
+                        setBookingReference("");
+                        setStep("DETAILS");
+                        router.refresh();
+                      } else {
+                        toast.error(res.message || "Could not cancel reservation.");
+                      }
+                    }}
+                    className="text-xs font-medium text-rose-600 hover:text-rose-700 underline underline-offset-4 disabled:opacity-50"
+                  >
+                    Cancel Reservation &amp; Release Room
+                  </button>
+                </div>
               </div>
 
             </div>

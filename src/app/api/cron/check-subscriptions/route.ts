@@ -200,9 +200,9 @@ export async function GET(request: Request) {
     }
 
     // ============================================================================
-    // EXPIRE ABANDONED UNPAID RESERVATIONS (older than 48 hours)
+    // EXPIRE ABANDONED UNPAID RESERVATIONS (older than 6 hours)
     // ============================================================================
-    const holdCutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+    const holdCutoff = new Date(now.getTime() - 6 * 60 * 60 * 1000);
 
     const abandonedLeases = await Lease.find({
       status: "Pending_Verification",
@@ -215,7 +215,7 @@ export async function GET(request: Request) {
       if (hasSuccessTx) continue;
 
       abandoned.status = "Cancelled";
-      abandoned.rejectionReason = "Reservation expired — payment not received within 48 hours";
+      abandoned.rejectionReason = "Reservation expired — payment not received within 6 hours";
       await abandoned.save();
 
       await Transaction.updateMany(
