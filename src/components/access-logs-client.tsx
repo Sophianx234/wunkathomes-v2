@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Filter,
@@ -14,10 +15,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Activity,
+  Download,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -59,11 +61,14 @@ export interface AccessLogRecord {
   } | null;
   lock: {
     id: string;
+    name?: string | null;
+    unitTitle?: string | null;
     deviceId: string;
   } | null;
   metadata: {
     targetName?: string;
     expiresAt?: string;
+    leaseId?: string;
   } | null;
   createdAt: string;
 }
@@ -75,9 +80,11 @@ export default function AccessLogsClient({
   data: AccessLogRecord[]; 
   availableProperties: string[]; 
 }) {
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProperty, setSelectedProperty] = useState("all");
   const [selectedAction, setSelectedAction] = useState("all");
+  const [selectedTimeframe, setSelectedTimeframe] = useState<"all" | "today" | "7d" | "30d">("all");
   const [selectedLog, setSelectedLog] = useState<AccessLogRecord | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 25;
@@ -109,22 +116,50 @@ export default function AccessLogsClient({
         }
       }
 
+      // Filter by timeframe
+      if (selectedTimeframe !== "all") {
+        const logDate = new Date(log.createdAt);
+        const now = new Date();
+        if (selectedTimeframe === "today") {
+          const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          if (logDate < startOfToday) return false;
+        } else if (selectedTimeframe === "7d") {
+          if (logDate.getTime() < now.getTime() - 7 * 24 * 60 * 60 * 1000) return false;
+        } else if (selectedTimeframe === "30d") {
+          if (logDate.getTime() < now.getTime() - 30 * 24 * 60 * 60 * 1000) return false;
+        }
+      }
+
       // Filter by search term
       if (searchTerm.trim()) {
         const lowerSearch = searchTerm.toLowerCase();
         const matchesActor = log.actor?.name.toLowerCase().includes(lowerSearch);
+        const matchesEmail = log.actor?.email?.toLowerCase().includes(lowerSearch);
+        const matchesPerformedBy = log.performedBy?.toLowerCase().includes(lowerSearch);
         const matchesAction = log.action.toLowerCase().includes(lowerSearch);
         const matchesTarget = log.metadata?.targetName?.toLowerCase().includes(lowerSearch);
         const matchesProperty = log.property?.location?.toLowerCase().includes(lowerSearch);
         const matchesDevice = log.lock?.deviceId?.toLowerCase().includes(lowerSearch);
-        if (!matchesActor && !matchesAction && !matchesTarget && !matchesProperty && !matchesDevice) {
+        const matchesLockName = log.lock?.name?.toLowerCase().includes(lowerSearch);
+        const matchesUnit = log.lock?.unitTitle?.toLowerCase().includes(lowerSearch);
+        if (
+          !matchesActor &&
+          !matchesEmail &&
+          !matchesPerformedBy &&
+          !matchesAction &&
+          !matchesTarget &&
+          !matchesProperty &&
+          !matchesDevice &&
+          !matchesLockName &&
+          !matchesUnit
+        ) {
           return false;
         }
       }
 
       return true;
     });
-  }, [data, searchTerm, selectedProperty, selectedAction]);
+  }, [data, searchTerm, selectedProperty, selectedAction, selectedTimeframe]);
 
   // Reset to page 1 on filter changes
   const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
@@ -137,10 +172,39 @@ export default function AccessLogsClient({
     setSearchTerm("");
     setSelectedProperty("all");
     setSelectedAction("all");
+    setSelectedTimeframe("all");
     setCurrentPage(1);
   };
 
-  const hasActiveFilters = searchTerm !== "" || selectedProperty !== "all" || selectedAction !== "all";
+  const hasActiveFilters =
+    searchTerm !== "" ||
+    selectedProperty !== "all" ||
+    selectedAction !== "all" ||
+    selectedTimeframe !== "all";
+
+  const handleExportCsv = () => {
+    const headers = ["Timestamp", "Property", "Unit / Lock", "Device ID", "Actor", "Actor Type", "Event", "Target"];
+    const rows = filteredData.map((log) => [
+      new Date(log.createdAt).toISOString(),
+      log.property?.location || "Unknown",
+      log.lock?.unitTitle || log.lock?.name || "Unknown",
+      log.lock?.deviceId || "",
+      log.actor?.name || log.performedBy || "System",
+      log.actorType || "",
+      log.action,
+      log.metadata?.targetName || "",
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `access-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] px-4 md:px-6 lg:px-8 pb-10 font-sans">
@@ -156,12 +220,35 @@ export default function AccessLogsClient({
               Real-time audit trail of hardware unlocks, temporary PIN issuance, and security telemetry.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span className="text-xs text-zinc-500 font-medium">Telemetry Online</span>
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-1.5 mr-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-xs text-zinc-500 font-medium">Telemetry Online</span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.refresh()}
+              className="h-8 px-3 text-xs font-medium border-zinc-200/80 bg-white"
+            >
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+              Refresh
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={filteredData.length === 0}
+              className="h-8 px-3 text-xs font-medium border-zinc-200/80 bg-white"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              Export CSV
+            </Button>
           </div>
         </div>
 
@@ -303,7 +390,29 @@ export default function AccessLogsClient({
                 <SelectItem value="TEMP_PIN_CREATED" className="text-xs rounded-md">PIN Created</SelectItem>
                 <SelectItem value="PIN_REVOKED" className="text-xs rounded-md">PIN Revoked</SelectItem>
                 <SelectItem value="PIN_RESET" className="text-xs rounded-md">PIN Reset</SelectItem>
+                <SelectItem value="SYSTEM_LOCKOUT" className="text-xs rounded-md">System Lockout</SelectItem>
                 <SelectItem value="ALARM_TRIGGERED" className="text-xs rounded-md">Alarm Triggered</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={selectedTimeframe}
+              onValueChange={(val) => {
+                setSelectedTimeframe(val as any);
+                setCurrentPage(1);
+              }}
+            >
+              <SelectTrigger className="h-9 w-36 text-xs bg-zinc-50/50 hover:bg-white border-zinc-200 rounded-lg transition-all">
+                <div className="flex items-center gap-1.5 truncate">
+                  <Clock className="w-3 h-3 text-zinc-400 shrink-0" />
+                  <SelectValue placeholder="All Time" />
+                </div>
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-zinc-200 shadow-md">
+                <SelectItem value="all" className="text-xs rounded-md">All Time</SelectItem>
+                <SelectItem value="today" className="text-xs rounded-md">Today</SelectItem>
+                <SelectItem value="7d" className="text-xs rounded-md">Last 7 Days</SelectItem>
+                <SelectItem value="30d" className="text-xs rounded-md">Last 30 Days</SelectItem>
               </SelectContent>
             </Select>
 
@@ -379,12 +488,13 @@ export default function AccessLogsClient({
                       {/* Property & Lock */}
                       <TableCell className="py-3.5">
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium text-zinc-900 line-clamp-1">{log.property?.location || "Unknown"}</span>
-                          {log.lock && (
-                            <span className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                              ID: {log.lock.deviceId.substring(0, 10)}...
-                            </span>
-                          )}
+                          <span className="text-xs font-medium text-zinc-900 line-clamp-1">
+                            {log.lock?.unitTitle || log.lock?.name || log.property?.location || "Unknown"}
+                          </span>
+                          <span className="text-[11px] text-zinc-400 mt-0.5 truncate">
+                            {log.property?.location || "Unknown"}
+                            {log.lock?.deviceId ? ` · ${log.lock.deviceId.substring(0, 10)}...` : ""}
+                          </span>
                         </div>
                       </TableCell>
 
@@ -392,9 +502,9 @@ export default function AccessLogsClient({
                       <TableCell className="py-3.5">
                         {log.actor ? (
                           <div className="flex items-center gap-2.5">
-                            <Avatar className="h-8 w-8 rounded-lg ring-1 ring-zinc-200/80 shrink-0">
+                            <Avatar className="h-8 w-8 border border-zinc-200/80 shrink-0">
                               <AvatarImage src={log.actor.profilePicture} alt={log.actor.name} />
-                              <AvatarFallback className="text-[10px] font-medium bg-zinc-100 text-zinc-600 rounded-lg">
+                              <AvatarFallback className="text-[10px] font-medium bg-zinc-100 text-zinc-600">
                                 {log.actor.name.charAt(0)}
                               </AvatarFallback>
                             </Avatar>
@@ -553,6 +663,14 @@ export default function AccessLogsClient({
                       {selectedLog.property?.location || "Unknown"}
                     </span>
                   </div>
+                  {(selectedLog.lock?.unitTitle || selectedLog.lock?.name) && (
+                    <div className="flex justify-between py-2.5 px-4">
+                      <span className="text-zinc-500">Unit / Door Lock</span>
+                      <span className="font-medium text-zinc-900">
+                        {selectedLog.lock?.unitTitle || selectedLog.lock?.name}
+                      </span>
+                    </div>
+                  )}
                   {selectedLog.lock?.deviceId && (
                     <div className="flex justify-between py-2.5 px-4">
                       <span className="text-zinc-500">Lock Device ID</span>

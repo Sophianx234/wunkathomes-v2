@@ -2,6 +2,7 @@ import { connectToDatabase } from "@/config/DbConnect";
 import AccessLog from "@/models/accesslog";
 import SmartLock from "@/models/smartlock";
 import Property from "@/models/property";
+import Listing from "@/models/listing";
 import User from "@/models/user";
 
 export async function getAccessLogsData() {
@@ -10,7 +11,12 @@ export async function getAccessLogsData() {
   const rawLogs = await AccessLog.find()
     .populate({ path: 'propertyId', model: Property, select: 'location.region location.area location.city' })
     .populate({ path: 'actorId', model: User, select: 'name email phone profilePicture' })
-    .populate({ path: 'lockId', model: SmartLock, select: 'tuyaDeviceId status' })
+    .populate({
+      path: 'lockId',
+      model: SmartLock,
+      select: 'name tuyaDeviceId status listingId',
+      populate: { path: 'listingId', model: Listing, select: 'title' },
+    })
     .sort({ createdAt: -1 })
     .limit(500)
     .lean();
@@ -41,11 +47,14 @@ export async function getAccessLogsData() {
       } : null,
       lock: log.lockId ? {
         id: log.lockId._id.toString(),
+        name: log.lockId.name || null,
+        unitTitle: log.lockId.listingId?.title || null,
         deviceId: log.lockId.tuyaDeviceId || "Unknown Device",
       } : null,
       metadata: log.metadata ? {
         targetName: log.metadata.targetName,
         expiresAt: log.metadata.expiresAt ? new Date(log.metadata.expiresAt).toISOString() : undefined,
+        leaseId: log.metadata.leaseId ? log.metadata.leaseId.toString() : undefined,
       } : null,
       createdAt: log.createdAt ? new Date(log.createdAt).toISOString() : new Date().toISOString(),
     };
